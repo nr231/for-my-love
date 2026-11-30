@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,8 +15,8 @@ body {
     justify-content: center;
     align-items: center;
     overflow: hidden;
-    background: linear-gradient(#b8e7ff, #e8f8ff);
-    font-family: Arial, sans-serif;
+    background: linear-gradient(180deg, #1b2d3e 0%, #2f4f66 100%);
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     touch-action: manipulation;
 }
 
@@ -29,17 +28,23 @@ body {
 }
 
 h1 {
-    color: #345c83;
-    margin: 5px 0 10px;
-    font-size: 26px;
+    color: #f4ebd9;
+    margin: 4px 0 8px;
+    font-size: 25px;
+    letter-spacing: 0.5px;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.4);
 }
 
 .game-info {
     display: flex;
-    justify-content: space-around;
-    color: #345c83;
-    font-size: 17px;
-    font-weight: bold;
+    justify-content: space-between;
+    background: rgba(15, 28, 40, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    padding: 8px 18px;
+    color: #f4ebd9;
+    font-size: 16px;
+    font-weight: 600;
     margin-bottom: 10px;
 }
 
@@ -49,29 +54,36 @@ canvas {
     max-width: 460px;
     height: auto;
     margin: auto;
-    border: 4px solid white;
+    border: 3px solid rgba(255, 255, 255, 0.85);
     border-radius: 16px;
-    box-shadow: 0 5px 15px rgba(0,0,0,0.15);
-    background: #a9e3ff;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    background: #79c9f5;
     touch-action: none;
 }
 
 .instructions {
-    color: #345c83;
+    color: #cbdbe8;
     font-size: 14px;
     margin-top: 10px;
 }
 
 button {
-    margin-top: 12px;
-    padding: 12px 28px;
+    margin-top: 10px;
+    padding: 12px 32px;
     border: none;
     border-radius: 25px;
-    background: #527eb5;
+    background: linear-gradient(135deg, #e07a3f, #c85228);
     color: white;
     font-size: 17px;
     font-weight: bold;
+    letter-spacing: 0.4px;
     cursor: pointer;
+    box-shadow: 0 4px 12px rgba(200, 82, 40, 0.45);
+    transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+button:hover {
+    filter: brightness(1.08);
 }
 
 button:active {
@@ -83,17 +95,18 @@ button:active {
 <body>
 <div class="game-container">
 
-    <h1>🦕 Pterodactyl Adventure</h1>
+    <h1>Pterodactyl Adventure</h1>
 
     <div class="game-info">
         <span>Score: <span id="score">0</span></span>
+        <span>Best: <span id="bestScore">0</span></span>
         <span>Level: <span id="level">1</span>/5</span>
     </div>
 
     <canvas id="gameCanvas" width="460" height="600"></canvas>
 
     <div class="instructions">
-        Tap the screen or press SPACE to fly!
+        Tap screen, click, or press SPACE / UP to flap!
     </div>
 
     <button id="startButton">Start Game</button>
@@ -105,16 +118,16 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const scoreDisplay = document.getElementById("score");
+const bestScoreDisplay = document.getElementById("bestScore");
 const levelDisplay = document.getElementById("level");
 const startButton = document.getElementById("startButton");
 
 // --------------------------------
-// PTERODACTYL IMAGE
+// PTERODACTYL SPRITE (OPTIONAL)
 // --------------------------------
 
 const pterodactylImage = new Image();
 pterodactylImage.src = "pterodactyl.png";
-
 let imageLoaded = false;
 
 pterodactylImage.onload = () => {
@@ -122,519 +135,839 @@ pterodactylImage.onload = () => {
     if (!gameRunning) drawStartScreen();
 };
 
-pterodactylImage.onerror = () => {
-    console.error("Could not load pterodactyl.png. Check the filename and folder.");
-};
-
 // --------------------------------
-// GAME SETTINGS
+// GAME SETTINGS (TUNE DIFFICULTY HERE)
 // --------------------------------
 
 const SETTINGS = {
     totalLevels: 5,
-    pointsPerLevel: 7,
+    pointsPerLevel: 6,
 
-    startingSpeed: 3.8,
-    speedIncrease: 1.5,
+    startingSpeed: 4.3,
+    speedIncrease: 0.85,
 
-    gravity: 0.32,
-    flapStrength: -6.0,
+    gravity: 0.38,
+    flapStrength: -6.5,
+    maxFallSpeed: 9.5,
 
-    obstacleSpacing: 120
+    // Minimum horizontal gap between the trailing edge of one obstacle and the next
+    baseGap: 215,
+    minGap: 155,
+    groundHeight: 34
 };
 
 // --------------------------------
-// GAME VARIABLES
+// GAME STATE
 // --------------------------------
 
 let dinosaur;
 let obstacles = [];
+let particles = [];
+let ambientDust = [];
+let clouds = [];
 
 let score = 0;
+let bestScore = Number(localStorage.getItem("pteroBestScore") || 0);
+bestScoreDisplay.textContent = bestScore;
+
 let level = 1;
 let speed = SETTINGS.startingSpeed;
-
 let gameRunning = false;
-let backgroundOffset = 0;
+let frameCount = 0;
+let shakeFrames = 0;
 let animationFrame = null;
+let lastObstacleCategory = "sky";
 
-let nextObstacleType = "ground";
+// Initialize ambient floating dust/pollen
+for (let i = 0; i < 24; i++) {
+    ambientDust.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * (canvas.height - SETTINGS.groundHeight),
+        size: 1 + Math.random() * 2,
+        speedFactor: 0.4 + Math.random() * 0.8,
+        drift: Math.random() * Math.PI * 2
+    });
+}
+
+// Initialize layered clouds
+for (let i = 0; i < 5; i++) {
+    clouds.push({
+        x: i * 130,
+        y: 55 + Math.random() * 140,
+        scale: 0.65 + Math.random() * 0.65,
+        speedFactor: 0.12 + Math.random() * 0.14
+    });
+}
 
 // --------------------------------
-// RESET GAME
+// RESET & START
 // --------------------------------
 
 function resetGame() {
-
     cancelAnimationFrame(animationFrame);
 
     dinosaur = {
-        x: 75,
-        y: 280,
-        width: 55,
-        height: 45,
-        velocity: 0
+        x: 78,
+        y: 260,
+        width: 58,
+        height: 44,
+        velocity: 0,
+        angle: 0,
+        flapTimer: 0
     };
 
     obstacles = [];
+    particles = [];
 
     score = 0;
     level = 1;
     speed = SETTINGS.startingSpeed;
-
-    backgroundOffset = 0;
-    nextObstacleType = "ground";
+    frameCount = 0;
+    shakeFrames = 0;
+    lastObstacleCategory = "sky";
 
     gameRunning = true;
 
     scoreDisplay.textContent = score;
     levelDisplay.textContent = level;
-
     startButton.textContent = "Restart Game";
 
-    createObstacle(500);
-    createObstacle(500 + SETTINGS.obstacleSpacing);
-
-    drawGame();
+    spawnObstacleWave(canvas.width + 60);
     gameLoop();
 }
 
 // --------------------------------
-// CREATE OBSTACLES
+// OBSTACLE GENERATION (HARDER & SMARTER)
 // --------------------------------
 
-function createObstacle(x) {
+function spawnObstacleWave(spawnX) {
+    const groundY = canvas.height - SETTINGS.groundHeight;
 
-    let obstacle = {
-        x: x,
-        scored: false
-    };
+    // Higher levels have a chance to spawn a "thread-the-needle" pair (ground + high sky)
+    const doubleHazardChance = (level - 1) * 0.14;
+    if (level >= 2 && Math.random() < doubleHazardChance) {
+        const treeHeight = 165 + Math.random() * 55;
+        obstacles.push({
+            type: "tree",
+            x: spawnX,
+            y: groundY - treeHeight,
+            width: 92,
+            height: treeHeight,
+            scored: false,
+            seed: Math.random() * 10
+        });
 
-    if (nextObstacleType === "ground") {
+        // Guarantee a passable gap of at least 155px above the tree
+        const safeCeilingY = groundY - treeHeight - 165;
+        const skyY = Math.max(22, safeCeilingY - 65);
+        obstacles.push({
+            type: Math.random() < 0.5 ? "pterosaur" : "bird",
+            x: spawnX + 18,
+            y: skyY,
+            baseY: skyY,
+            width: 86,
+            height: 54,
+            scored: true, // Count pair as 1 point
+            phase: Math.random() * Math.PI * 2,
+            amplitude: 10 + level * 2.5,
+            extraSpeed: 0.6 + level * 0.25
+        });
 
-        const type = Math.random() < 0.5 ? "tree" : "mountain";
-
-        obstacle.type = type;
-
-        if (type === "tree") {
-            obstacle.width = 100;
-            obstacle.height = 230 + Math.random() * 70;
-            obstacle.y = 575 - obstacle.height;
-        } else {
-            obstacle.width = 150;
-            obstacle.height = 190 + Math.random() * 65;
-            obstacle.y = 575 - obstacle.height;
-        }
-
-        nextObstacleType = "sky";
-
-    } else {
-
-        const type = Math.random() < 0.5 ? "pterosaur" : "bird";
-
-        obstacle.type = type;
-        obstacle.width = 110;
-        obstacle.height = 95;
-
-        // Enemies now appear across almost the entire sky.
-        obstacle.y = 15 + Math.random() * 350;
-
-        nextObstacleType = "ground";
+        lastObstacleCategory = "double";
+        return;
     }
 
-    obstacles.push(obstacle);
+    // Alternate ground and sky hazards with occasional variation
+    const chooseGround =
+        lastObstacleCategory === "sky"
+            ? Math.random() < 0.8
+            : Math.random() < 0.25;
+
+    if (chooseGround) {
+        const isTree = Math.random() < 0.52;
+        if (isTree) {
+            const height = 215 + Math.random() * 85 + level * 6;
+            obstacles.push({
+                type: "tree",
+                x: spawnX,
+                y: groundY - height,
+                width: 98,
+                height: height,
+                scored: false,
+                seed: Math.random() * 10
+            });
+        } else {
+            const height = 195 + Math.random() * 80 + level * 6;
+            const width = 155 + Math.random() * 35;
+            obstacles.push({
+                type: "mountain",
+                x: spawnX,
+                y: groundY - height,
+                width: width,
+                height: height,
+                scored: false,
+                hasLava: level >= 4 && Math.random() < 0.5
+            });
+        }
+        lastObstacleCategory = "ground";
+    } else {
+        const type = Math.random() < 0.55 ? "pterosaur" : "bird";
+        // Aim some aerial enemies near the player's current altitude to force dodging
+        const targetY =
+            Math.random() < 0.45
+                ? Math.min(Math.max(dinosaur.y - 25, 30), groundY - 120)
+                : 30 + Math.random() * (groundY - 145);
+
+        obstacles.push({
+            type: type,
+            x: spawnX,
+            y: targetY,
+            baseY: targetY,
+            width: 88,
+            height: 56,
+            scored: false,
+            phase: Math.random() * Math.PI * 2,
+            amplitude: 14 + level * 4,
+            extraSpeed: 0.8 + level * 0.35
+        });
+        lastObstacleCategory = "sky";
+    }
 }
 
 // --------------------------------
-// BACKGROUND
+// REALISTIC PARALLAX BACKGROUND
 // --------------------------------
 
 function drawBackground() {
+    const groundY = canvas.height - SETTINGS.groundHeight;
 
-    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-
-    gradient.addColorStop(0, "#79c9f5");
-    gradient.addColorStop(0.7, "#c5edfa");
-    gradient.addColorStop(1, "#e7f5d4");
-
-    ctx.fillStyle = gradient;
+    // Sky gradient shifts subtly warmer/dramatic at higher levels
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+    if (level <= 2) {
+        skyGrad.addColorStop(0, "#3b82b8");
+        skyGrad.addColorStop(0.55, "#8fd3f4");
+        skyGrad.addColorStop(1, "#e6f4ea");
+    } else if (level <= 4) {
+        skyGrad.addColorStop(0, "#3b5978");
+        skyGrad.addColorStop(0.55, "#d99b66");
+        skyGrad.addColorStop(1, "#f7d694");
+    } else {
+        skyGrad.addColorStop(0, "#2b1d2e");
+        skyGrad.addColorStop(0.55, "#9e3b33");
+        skyGrad.addColorStop(1, "#e88d4f");
+    }
+    ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Sun
-    ctx.fillStyle = "#fff3a3";
+    // Sun with atmospheric halo
+    const sunX = 355;
+    const sunY = 95 + (level - 1) * 14;
+    const halo = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 110);
+    halo.addColorStop(0, "rgba(255, 250, 210, 0.95)");
+    halo.addColorStop(0.35, "rgba(255, 224, 145, 0.35)");
+    halo.addColorStop(1, "rgba(255, 224, 145, 0)");
+    ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(365, 95, 36, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, 110, 0, Math.PI * 2);
     ctx.fill();
 
-    // Clouds
-    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    // Parallax Layer 1: Distant misty mountain range
+    drawParallaxRidge(0.15, 340, 145, level >= 4 ? "#4a353b" : "#6c929c");
 
-    drawCloud(75 - backgroundOffset % 500, 100);
-    drawCloud(300 - backgroundOffset % 500, 185);
-    drawCloud(490 - backgroundOffset % 500, 65);
+    // Clouds (soft layered)
+    clouds.forEach(c => {
+        drawRealisticCloud(c.x, c.y, c.scale);
+    });
 
-    // Distant mountains
-    ctx.fillStyle = "#91b7a1";
+    // Parallax Layer 2: Mid-ground hills & volcanic silhouettes
+    drawParallaxRidge(0.35, 415, 105, level >= 4 ? "#36272c" : "#4d7873");
 
-    ctx.beginPath();
-    ctx.moveTo(0, 465);
-    ctx.lineTo(100, 320);
-    ctx.lineTo(205, 465);
-    ctx.lineTo(300, 350);
-    ctx.lineTo(460, 465);
-    ctx.lineTo(460, 575);
-    ctx.lineTo(0, 575);
-    ctx.fill();
+    // Ambient floating dust / volcanic embers
+    ambientDust.forEach(d => {
+        ctx.fillStyle = level >= 4 ? "rgba(255, 160, 80, 0.55)" : "rgba(255, 255, 240, 0.45)";
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
 
-    // Ground
-    ctx.fillStyle = "#77b95d";
-    ctx.fillRect(0, 575, canvas.width, 25);
+    // Foreground Ground & Soil Strata
+    const soilGrad = ctx.createLinearGradient(0, groundY, 0, canvas.height);
+    soilGrad.addColorStop(0, "#4f7738");
+    soilGrad.addColorStop(0.22, "#395928");
+    soilGrad.addColorStop(0.25, "#5c4028");
+    soilGrad.addColorStop(1, "#382516");
+    ctx.fillStyle = soilGrad;
+    ctx.fillRect(0, groundY, canvas.width, SETTINGS.groundHeight);
 
-    ctx.fillStyle = "#4c9148";
-    ctx.fillRect(0, 575, canvas.width, 5);
+    // Scrolling grass tufts & pebbles on ground
+    const turfOffset = (frameCount * speed) % 24;
+    ctx.fillStyle = "#6ca148";
+    for (let gx = -turfOffset; gx < canvas.width + 24; gx += 24) {
+        ctx.beginPath();
+        ctx.moveTo(gx, groundY + 4);
+        ctx.lineTo(gx + 6, groundY - 4);
+        ctx.lineTo(gx + 12, groundY + 4);
+        ctx.fill();
+    }
 }
 
-function drawCloud(x, y) {
+function drawParallaxRidge(speedFactor, baseY, peakHeight, color) {
+    const span = 230;
+    const offset = (frameCount * speed * speedFactor) % span;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, canvas.height);
+
+    for (let x = -span; x <= canvas.width + span; x += span) {
+        const sx = x - offset;
+        ctx.lineTo(sx, baseY);
+        ctx.lineTo(sx + span * 0.35, baseY - peakHeight);
+        ctx.lineTo(sx + span * 0.65, baseY - peakHeight * 0.55);
+        ctx.lineTo(sx + span * 0.85, baseY - peakHeight * 0.8);
+    }
+    ctx.lineTo(canvas.width, canvas.height);
+    ctx.closePath();
+    ctx.fill();
+}
+
+function drawRealisticCloud(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    const grad = ctx.createLinearGradient(0, -25, 0, 20);
+    grad.addColorStop(0, "rgba(255, 255, 255, 0.85)");
+    grad.addColorStop(1, "rgba(215, 228, 238, 0.55)");
+    ctx.fillStyle = grad;
 
     ctx.beginPath();
-    ctx.arc(x, y, 18, 0, Math.PI * 2);
-    ctx.arc(x + 20, y - 10, 23, 0, Math.PI * 2);
-    ctx.arc(x + 43, y, 18, 0, Math.PI * 2);
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
+    ctx.arc(22, -10, 26, 0, Math.PI * 2);
+    ctx.arc(48, -4, 21, 0, Math.PI * 2);
+    ctx.arc(66, 4, 15, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 }
 
 // --------------------------------
-// MAIN PTERODACTYL
+// PLAYER PTERODACTYL (WITH PITCH & FLAP)
 // --------------------------------
 
 function drawDinosaur() {
+    ctx.save();
+    const centerX = dinosaur.x + dinosaur.width / 2;
+    const centerY = dinosaur.y + dinosaur.height / 2;
+    ctx.translate(centerX, centerY);
+    ctx.rotate(dinosaur.angle);
 
     if (imageLoaded) {
-
         ctx.drawImage(
             pterodactylImage,
-            dinosaur.x,
-            dinosaur.y,
+            -dinosaur.width / 2,
+            -dinosaur.height / 2,
             dinosaur.width,
             dinosaur.height
         );
-
     } else {
+        // Detailed animated procedural pterodactyl fallback
+        const wingBeat = Math.sin(frameCount * 0.32 + dinosaur.flapTimer) * 16;
 
-        ctx.font = "40px Arial";
-        ctx.fillText("🦅", dinosaur.x, dinosaur.y + 40);
-    }
-}
+        // Far wing (darker for depth)
+        ctx.fillStyle = "#8c4a27";
+        ctx.beginPath();
+        ctx.moveTo(-4, -2);
+        ctx.quadraticCurveTo(-18, -22 - wingBeat * 0.6, -28, -10 - wingBeat * 0.7);
+        ctx.lineTo(-10, 4);
+        ctx.closePath();
+        ctx.fill();
 
-// --------------------------------
-// TREES
-// --------------------------------
+        // Tail & body
+        ctx.fillStyle = "#b86b35";
+        ctx.beginPath();
+        ctx.moveTo(-28, 2);
+        ctx.lineTo(-12, -4);
+        ctx.ellipse(2, 2, 16, 8, -0.1, 0, Math.PI * 2);
+        ctx.fill();
 
-function drawTree(x, y, width, height) {
+        // Head crest & beak (facing right)
+        ctx.fillStyle = "#c97a40";
+        ctx.beginPath();
+        ctx.moveTo(10, -4);
+        ctx.lineTo(2, -16); // Cranial crest
+        ctx.lineTo(18, -7);
+        ctx.lineTo(32, -1); // Long pointed beak
+        ctx.lineTo(16, 4);
+        ctx.closePath();
+        ctx.fill();
 
-    ctx.fillStyle = "#795334";
+        // Eye
+        ctx.fillStyle = "#fff5cc";
+        ctx.beginPath();
+        ctx.arc(17, -3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#111";
+        ctx.beginPath();
+        ctx.arc(17.8, -3, 1.3, 0, Math.PI * 2);
+        ctx.fill();
 
-    ctx.fillRect(
-        x + width * 0.38,
-        y + height * 0.3,
-        width * 0.24,
-        height * 0.7
-    );
-
-    ctx.fillStyle = "#277b48";
-
-    for (let i = 0; i < 4; i++) {
+        // Near wing (leathery membrane with shading)
+        const wingGrad = ctx.createLinearGradient(0, -20, 0, 20);
+        wingGrad.addColorStop(0, "#d98a4e");
+        wingGrad.addColorStop(1, "#8f4722");
+        ctx.fillStyle = wingGrad;
 
         ctx.beginPath();
-
-        ctx.ellipse(
-            x + width / 2,
-            y + height * 0.25 + i * 18,
-            width * (0.5 - i * 0.07),
-            25,
-            0,
-            0,
-            Math.PI * 2
-        );
-
+        ctx.moveTo(4, 0);
+        ctx.quadraticCurveTo(-8, -24 + wingBeat, -26, -14 + wingBeat * 1.2);
+        ctx.quadraticCurveTo(-16, 2 + wingBeat * 0.4, -12, 6);
+        ctx.closePath();
         ctx.fill();
     }
 
-    ctx.fillStyle = "#50a85d";
-
-    ctx.beginPath();
-    ctx.arc(x + 15, y + 28, 8, 0, Math.PI * 2);
-    ctx.arc(x + width - 12, y + 50, 9, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.restore();
 }
 
 // --------------------------------
-// MOUNTAINS
+// REALISTIC TREES & MOUNTAINS
 // --------------------------------
 
-function drawMountain(x, y, width, height) {
+function drawTree(x, y, width, height) {
+    const trunkWidth = width * 0.24;
+    const trunkX = x + (width - trunkWidth) / 2;
 
-    ctx.fillStyle = "#777f86";
+    // Shaded bark trunk
+    const barkGrad = ctx.createLinearGradient(trunkX, 0, trunkX + trunkWidth, 0);
+    barkGrad.addColorStop(0, "#3b2313");
+    barkGrad.addColorStop(0.45, "#694127");
+    barkGrad.addColorStop(1, "#2b180c");
+    ctx.fillStyle = barkGrad;
+    ctx.fillRect(trunkX, y + height * 0.22, trunkWidth, height * 0.78);
 
+    // Bark texture lines
+    ctx.strokeStyle = "rgba(20, 10, 4, 0.45)";
+    ctx.lineWidth = 1.5;
+    for (let bx = trunkX + 5; bx < trunkX + trunkWidth - 3; bx += 6) {
+        ctx.beginPath();
+        ctx.moveTo(bx, y + height * 0.28);
+        ctx.lineTo(bx, y + height - 4);
+        ctx.stroke();
+    }
+
+    // Layered conifer boughs (dark shadow base + sunlit top)
+    const tiers = 5;
+    for (let i = 0; i < tiers; i++) {
+        const progress = i / tiers;
+        const tierY = y + progress * (height * 0.58);
+        const tierHalfW = width * (0.24 + progress * 0.28);
+        const tierH = 42;
+        const cx = x + width / 2;
+
+        // Shadow underside
+        ctx.fillStyle = "#164229";
+        ctx.beginPath();
+        ctx.moveTo(cx, tierY);
+        ctx.lineTo(cx - tierHalfW, tierY + tierH);
+        ctx.quadraticCurveTo(cx, tierY + tierH - 8, cx + tierHalfW, tierY + tierH);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sunlit upper foliage
+        const leafGrad = ctx.createLinearGradient(cx - tierHalfW, tierY, cx + tierHalfW, tierY + tierH);
+        leafGrad.addColorStop(0, "#3d8c4d");
+        leafGrad.addColorStop(0.6, "#256338");
+        leafGrad.addColorStop(1, "#184727");
+        ctx.fillStyle = leafGrad;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, tierY - 3);
+        ctx.lineTo(cx - tierHalfW + 3, tierY + tierH - 5);
+        ctx.quadraticCurveTo(cx, tierY + tierH - 13, cx + tierHalfW - 3, tierY + tierH - 5);
+        ctx.closePath();
+        ctx.fill();
+    }
+}
+
+function drawMountain(x, y, width, height, hasLava) {
+    const peakX = x + width * 0.5;
+
+    // Main rock body with directional sunlight shading
+    const rockGrad = ctx.createLinearGradient(x, y, x + width, y + height);
+    rockGrad.addColorStop(0, "#7c858e");
+    rockGrad.addColorStop(0.5, "#565e66");
+    rockGrad.addColorStop(1, "#32383e");
+
+    ctx.fillStyle = rockGrad;
     ctx.beginPath();
     ctx.moveTo(x, y + height);
-    ctx.lineTo(x + width * 0.5, y);
+    ctx.lineTo(x + width * 0.22, y + height * 0.55);
+    ctx.lineTo(peakX, y);
+    ctx.lineTo(x + width * 0.78, y + height * 0.48);
     ctx.lineTo(x + width, y + height);
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = "#e7f1ed";
-
+    // Shadowed right ridge facet
+    ctx.fillStyle = "rgba(18, 22, 26, 0.38)";
     ctx.beginPath();
-    ctx.moveTo(x + width * 0.5, y);
-    ctx.lineTo(x + width * 0.34, y + height * 0.35);
-    ctx.lineTo(x + width * 0.5, y + height * 0.28);
-    ctx.lineTo(x + width * 0.68, y + height * 0.4);
+    ctx.moveTo(peakX, y);
+    ctx.lineTo(x + width * 0.56, y + height * 0.42);
+    ctx.lineTo(x + width * 0.45, y + height);
+    ctx.lineTo(x + width, y + height);
+    ctx.lineTo(x + width * 0.78, y + height * 0.48);
     ctx.closePath();
     ctx.fill();
+
+    // Snow cap or glowing volcanic crater
+    if (hasLava) {
+        ctx.fillStyle = "#ff5e1a";
+        ctx.beginPath();
+        ctx.moveTo(peakX - 10, y + 12);
+        ctx.lineTo(peakX + 10, y + 12);
+        ctx.lineTo(peakX + 4, y + 48);
+        ctx.lineTo(peakX - 2, y + 32);
+        ctx.lineTo(peakX - 8, y + 54);
+        ctx.closePath();
+        ctx.fill();
+    } else {
+        ctx.fillStyle = "#e8f2f5";
+        ctx.beginPath();
+        ctx.moveTo(peakX, y);
+        ctx.lineTo(x + width * 0.36, y + height * 0.28);
+        ctx.lineTo(x + width * 0.46, y + height * 0.22);
+        ctx.lineTo(peakX + 4, y + height * 0.31);
+        ctx.lineTo(x + width * 0.64, y + height * 0.26);
+        ctx.closePath();
+        ctx.fill();
+    }
 }
 
 // --------------------------------
-// FLYING PTEROSAUR
+// ANIMATED ENEMY CREATURES (FACING LEFT)
 // --------------------------------
 
-function drawFlyingPterosaur(x, y, width, height) {
+function drawFlyingPterosaur(obstacle) {
+    const { x, y, width, height, phase } = obstacle;
+    const flap = Math.sin(frameCount * 0.28 + phase) * 20;
 
     ctx.save();
     ctx.translate(x + width / 2, y + height / 2);
 
-    ctx.fillStyle = "#9c4059";
-    ctx.strokeStyle = "#642d3d";
-    ctx.lineWidth = 3;
-
+    // Back wing
+    ctx.fillStyle = "#612536";
     ctx.beginPath();
-    ctx.moveTo(-8, 0);
-    ctx.lineTo(-width / 2, -height / 2);
-    ctx.lineTo(-width / 2 + 15, 15);
-    ctx.lineTo(0, 12);
-    ctx.lineTo(width / 2, -height / 2);
-    ctx.lineTo(width / 2 - 15, 15);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#c46c69";
-    ctx.beginPath();
-    ctx.ellipse(0, 5, 22, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(20, -5, 10, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#e3a04c";
-    ctx.beginPath();
-    ctx.moveTo(28, -8);
-    ctx.lineTo(48, -4);
-    ctx.lineTo(28, 1);
+    ctx.moveTo(0, -2);
+    ctx.lineTo(14, -22 - flap * 0.6);
+    ctx.lineTo(26, -6 - flap * 0.4);
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = "white";
+    // Body
+    ctx.fillStyle = "#9c3b54";
     ctx.beginPath();
-    ctx.arc(23, -8, 3, 0, Math.PI * 2);
+    ctx.ellipse(2, 2, 20, 9, 0.1, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.restore();
-}
-
-// --------------------------------
-// FLYING PREHISTORIC BIRD
-// --------------------------------
-
-function drawFlyingBird(x, y, width, height) {
-
-    ctx.save();
-    ctx.translate(x + width / 2, y + height / 2);
-
-    ctx.fillStyle = "#514477";
-
+    // Head & crest (facing LEFT toward player)
     ctx.beginPath();
-    ctx.moveTo(0, 5);
-    ctx.lineTo(-width / 2, -height / 2);
-    ctx.lineTo(-width / 2 + 12, 10);
-    ctx.lineTo(0, 15);
-    ctx.lineTo(width / 2, -height / 2);
-    ctx.lineTo(width / 2 - 12, 10);
+    ctx.moveTo(-14, -3);
+    ctx.lineTo(-4, -16); // Backward crest
+    ctx.lineTo(-22, -6);
+    ctx.lineTo(-42, 0);  // Sharp beak
+    ctx.lineTo(-20, 5);
     ctx.closePath();
     ctx.fill();
 
+    // Glowing amber eye
+    ctx.fillStyle = "#ffd166";
     ctx.beginPath();
-    ctx.ellipse(0, 8, 22, 10, 0, 0, Math.PI * 2);
+    ctx.arc(-21, -2, 2.5, 0, Math.PI * 2);
     ctx.fill();
 
+    // Front animated wing
+    ctx.fillStyle = "#ba4a66";
     ctx.beginPath();
-    ctx.arc(20, 0, 10, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#e4a33d";
-    ctx.beginPath();
-    ctx.moveTo(28, -2);
-    ctx.lineTo(48, 5);
-    ctx.lineTo(28, 8);
+    ctx.moveTo(-4, 0);
+    ctx.quadraticCurveTo(10, -26 + flap, 28, -14 + flap * 1.1);
+    ctx.quadraticCurveTo(16, 4 + flap * 0.3, 12, 7);
     ctx.closePath();
     ctx.fill();
 
     ctx.restore();
 }
 
-// --------------------------------
-// DRAW OBSTACLES
-// --------------------------------
+function drawFlyingBird(obstacle) {
+    const { x, y, width, height, phase } = obstacle;
+    const flap = Math.sin(frameCount * 0.34 + phase) * 18;
+
+    ctx.save();
+    ctx.translate(x + width / 2, y + height / 2);
+
+    // Tail feathers (right side)
+    ctx.fillStyle = "#362b54";
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(36, -8);
+    ctx.lineTo(32, 0);
+    ctx.lineTo(36, 8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Feathered body
+    ctx.fillStyle = "#52417d";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 19, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head & hooked raptor beak (facing LEFT)
+    ctx.beginPath();
+    ctx.arc(-18, -2, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#e8a838";
+    ctx.beginPath();
+    ctx.moveTo(-25, -5);
+    ctx.lineTo(-39, 0);
+    ctx.lineTo(-25, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Eye
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(-20, -4, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flapping wing
+    ctx.fillStyle = "#6c589e";
+    ctx.beginPath();
+    ctx.moveTo(-6, 0);
+    ctx.quadraticCurveTo(6, -24 + flap, 22, -12 + flap);
+    ctx.lineTo(10, 6);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+}
 
 function drawObstacles() {
-
     obstacles.forEach(obstacle => {
-
         if (obstacle.type === "tree") {
             drawTree(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
-        }
-
-        if (obstacle.type === "mountain") {
-            drawMountain(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
-        }
-
-        if (obstacle.type === "pterosaur") {
-            drawFlyingPterosaur(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
-        }
-
-        if (obstacle.type === "bird") {
-            drawFlyingBird(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+        } else if (obstacle.type === "mountain") {
+            drawMountain(obstacle.x, obstacle.y, obstacle.width, obstacle.height, obstacle.hasLava);
+        } else if (obstacle.type === "pterosaur") {
+            drawFlyingPterosaur(obstacle);
+        } else if (obstacle.type === "bird") {
+            drawFlyingBird(obstacle);
         }
     });
 }
 
 // --------------------------------
-// FLIGHT CONTROLS
+// PARTICLES (WING PUFFS & CRASH)
+// --------------------------------
+
+function spawnFlapParticles() {
+    for (let i = 0; i < 6; i++) {
+        particles.push({
+            x: dinosaur.x + 14,
+            y: dinosaur.y + dinosaur.height * 0.65,
+            vx: -1.5 - Math.random() * 2,
+            vy: 1 + Math.random() * 2.2,
+            size: 2.5 + Math.random() * 3,
+            life: 1,
+            color: "255, 255, 255"
+        });
+    }
+}
+
+function spawnCrashParticles() {
+    for (let i = 0; i < 22; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const spd = 1.5 + Math.random() * 4.5;
+        particles.push({
+            x: dinosaur.x + dinosaur.width / 2,
+            y: dinosaur.y + dinosaur.height / 2,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            size: 3 + Math.random() * 4,
+            life: 1,
+            color: i % 2 === 0 ? "235, 130, 65" : "255, 230, 170"
+        });
+    }
+}
+
+function updateAndDrawParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.035;
+
+        if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+        }
+
+        ctx.fillStyle = `rgba(${p.color}, ${p.life * 0.7})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+// --------------------------------
+// CONTROLS & PHYSICS
 // --------------------------------
 
 function flap() {
-
     if (!gameRunning) return;
-
     dinosaur.velocity = SETTINGS.flapStrength;
+    dinosaur.flapTimer = frameCount;
+    spawnFlapParticles();
 }
 
 function handleInput(event) {
-
     if (event.type === "keydown") {
-
-        if (
-            event.code !== "Space" &&
-            event.code !== "ArrowUp"
-        ) return;
-
+        if (event.code !== "Space" && event.code !== "ArrowUp") return;
         event.preventDefault();
     }
-
     flap();
 }
 
 canvas.addEventListener("pointerdown", handleInput);
 document.addEventListener("keydown", handleInput);
 
-// --------------------------------
-// UPDATE MAIN CHARACTER
-// --------------------------------
-
 function updateDinosaur() {
-
-    dinosaur.velocity += SETTINGS.gravity;
+    dinosaur.velocity = Math.min(
+        dinosaur.velocity + SETTINGS.gravity,
+        SETTINGS.maxFallSpeed
+    );
     dinosaur.y += dinosaur.velocity;
+
+    // Smooth pitch rotation based on vertical velocity
+    const targetAngle = Math.max(-0.48, Math.min(0.65, dinosaur.velocity * 0.075));
+    dinosaur.angle += (targetAngle - dinosaur.angle) * 0.2;
 
     if (
         dinosaur.y <= 0 ||
-        dinosaur.y + dinosaur.height >= canvas.height - 25
+        dinosaur.y + dinosaur.height >= canvas.height - SETTINGS.groundHeight
     ) {
         endGame();
     }
 }
 
 // --------------------------------
-// COLLISION DETECTION
+// ACCURATE HITBOX COLLISION
 // --------------------------------
 
-function rectanglesOverlap(a, b) {
+function checkObstacleCollision(player, obs) {
+    if (obs.type === "mountain") {
+        // Tapered triangle collision so peaks don't have invisible square corners
+        const pCenterX = player.x + player.width / 2;
+        const pBottom = player.y + player.height;
+        if (pBottom < obs.y + 8 || pCenterX < obs.x + 12 || pCenterX > obs.x + obs.width - 12) {
+            return false;
+        }
+        const halfW = obs.width / 2;
+        const distFromCenter = Math.abs(pCenterX - (obs.x + halfW));
+        const slopeY = obs.y + (distFromCenter / halfW) * obs.height;
+        return pBottom > slopeY + 10;
+    }
+
+    let box;
+    if (obs.type === "tree") {
+        // Narrower foliage/trunk hitbox
+        box = {
+            x: obs.x + obs.width * 0.22,
+            y: obs.y + 12,
+            width: obs.width * 0.56,
+            height: obs.height - 12
+        };
+    } else {
+        // Tight body hitbox for flying creatures
+        box = {
+            x: obs.x + 14,
+            y: obs.y + 12,
+            width: obs.width - 28,
+            height: obs.height - 24
+        };
+    }
 
     return (
-        a.x < b.x + b.width &&
-        a.x + a.width > b.x &&
-        a.y < b.y + b.height &&
-        a.y + a.height > b.y
+        player.x < box.x + box.width &&
+        player.x + player.width > box.x &&
+        player.y < box.y + box.height &&
+        player.y + player.height > box.y
     );
 }
 
 // --------------------------------
-// UPDATE OBSTACLES
+// UPDATE OBSTACLES & LEVELING
 // --------------------------------
 
 function updateObstacles() {
+    const playerHitbox = {
+        x: dinosaur.x + 10,
+        y: dinosaur.y + 8,
+        width: dinosaur.width - 20,
+        height: dinosaur.height - 16
+    };
 
-    for (let obstacle of obstacles) {
+    for (let obs of obstacles) {
+        const moveSpeed =
+            obs.type === "pterosaur" || obs.type === "bird"
+                ? speed + obs.extraSpeed
+                : speed;
 
-        obstacle.x -= speed;
+        obs.x -= moveSpeed;
 
-        const playerHitbox = {
-            x: dinosaur.x + 7,
-            y: dinosaur.y + 6,
-            width: dinosaur.width - 14,
-            height: dinosaur.height - 12
-        };
+        // Vertical sine-wave flight for aerial enemies
+        if (obs.type === "pterosaur" || obs.type === "bird") {
+            obs.y = obs.baseY + Math.sin(frameCount * 0.055 + obs.phase) * obs.amplitude;
+        }
 
-        const obstacleHitbox = {
-            x: obstacle.x + 8,
-            y: obstacle.y + 8,
-            width: obstacle.width - 16,
-            height: obstacle.height - 16
-        };
-
-        if (rectanglesOverlap(playerHitbox, obstacleHitbox)) {
+        if (checkObstacleCollision(playerHitbox, obs)) {
             endGame();
             return;
         }
 
-        if (
-            !obstacle.scored &&
-            obstacle.x + obstacle.width < dinosaur.x
-        ) {
-
-            obstacle.scored = true;
-
+        if (!obs.scored && obs.x + obs.width < dinosaur.x) {
+            obs.scored = true;
             score++;
             scoreDisplay.textContent = score;
 
-            checkLevel();
+            if (score > bestScore) {
+                bestScore = score;
+                bestScoreDisplay.textContent = bestScore;
+                localStorage.setItem("pteroBestScore", bestScore);
+            }
 
+            checkLevel();
             if (!gameRunning) return;
         }
     }
 
-    obstacles = obstacles.filter(obstacle =>
-        obstacle.x + obstacle.width > 0
+    obstacles = obstacles.filter(obs => obs.x + obs.width > -20);
+
+    // Spawn next obstacle based on trailing edge of the rightmost obstacle
+    const rightmostEdge = obstacles.reduce(
+        (max, obs) => Math.max(max, obs.x + obs.width),
+        0
     );
 
-    if (
-        obstacles.length > 0 &&
-        obstacles[obstacles.length - 1].x <
-        canvas.width - SETTINGS.obstacleSpacing
-    ) {
-        createObstacle(canvas.width + 20);
+    const dynamicGap = Math.max(
+        SETTINGS.minGap,
+        SETTINGS.baseGap - (level - 1) * 14
+    );
+
+    if (rightmostEdge < canvas.width - dynamicGap) {
+        spawnObstacleWave(canvas.width + 25);
     }
 }
 
-// --------------------------------
-// LEVEL PROGRESSION
-// --------------------------------
-
 function checkLevel() {
-
-    const newLevel =
-        Math.floor(score / SETTINGS.pointsPerLevel) + 1;
+    const newLevel = Math.floor(score / SETTINGS.pointsPerLevel) + 1;
 
     if (newLevel > SETTINGS.totalLevels) {
         winGame();
@@ -642,151 +975,146 @@ function checkLevel() {
     }
 
     if (newLevel > level) {
-
         level = newLevel;
-
-        speed =
-            SETTINGS.startingSpeed +
-            (level - 1) * SETTINGS.speedIncrease;
-
+        speed = SETTINGS.startingSpeed + (level - 1) * SETTINGS.speedIncrease;
         levelDisplay.textContent = level;
     }
 }
 
 // --------------------------------
-// GAME OVER SCREEN
+// GAME OVER & WIN SCREENS
 // --------------------------------
 
 function endGame() {
-
     if (!gameRunning) return;
-
     gameRunning = false;
-
+    shakeFrames = 12;
+    spawnCrashParticles();
     drawGame();
 
-    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.fillStyle = "rgba(12, 18, 26, 0.72)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = "white";
+    ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
 
-    ctx.font = "bold 36px Arial";
-    ctx.fillText("Game Over!", canvas.width / 2, 260);
+    ctx.font = "bold 36px 'Segoe UI', Arial";
+    ctx.fillText("Game Over!", canvas.width / 2, 245);
 
-    ctx.font = "20px Arial";
-    ctx.fillText("You scored " + score + " points!", canvas.width / 2, 305);
+    ctx.font = "20px 'Segoe UI', Arial";
+    ctx.fillText(`Score: ${score}  |  Best: ${bestScore}`, canvas.width / 2, 290);
 
-    ctx.font = "17px Arial";
-    ctx.fillText("Try again!", canvas.width / 2, 345);
+    ctx.fillStyle = "#f4c97a";
+    ctx.font = "16px 'Segoe UI', Arial";
+    ctx.fillText(`Reached Level ${level}`, canvas.width / 2, 325);
 
     startButton.textContent = "Play Again";
 }
-
-// --------------------------------
-// WIN SCREEN
-// --------------------------------
 
 function winGame() {
-
     if (!gameRunning) return;
-
     gameRunning = false;
-
     drawGame();
 
-    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    ctx.fillStyle = "rgba(15, 25, 35, 0.75)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = "#fff3a3";
+    ctx.fillStyle = "#ffe082";
     ctx.textAlign = "center";
 
-    ctx.font = "bold 40px Arial";
-    ctx.fillText("YOU DID IT!", canvas.width / 2, 230);
+    ctx.font = "bold 38px 'Segoe UI', Arial";
+    ctx.fillText("APEX FLYER!", canvas.width / 2, 235);
 
-    ctx.font = "28px Arial";
-    ctx.fillText("🦕", canvas.width / 2, 280);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 21px 'Segoe UI', Arial";
+    ctx.fillText("You conquered all 5 levels!", canvas.width / 2, 285);
 
-    ctx.fillStyle = "white";
-
-    ctx.font = "bold 23px Arial";
-    ctx.fillText("Pterodactyl Champion!", canvas.width / 2, 325);
-
-    ctx.font = "19px Arial";
-    ctx.fillText("You completed all 5 levels!", canvas.width / 2, 365);
-
-    ctx.font = "17px Arial";
-    ctx.fillText("Amazing flying!", canvas.width / 2, 400);
+    ctx.font = "18px 'Segoe UI', Arial";
+    ctx.fillText(`Final Score: ${score}`, canvas.width / 2, 325);
 
     startButton.textContent = "Play Again";
 }
 
 // --------------------------------
-// DRAW GAME
+// RENDER & MAIN LOOP
 // --------------------------------
 
 function drawGame() {
+    ctx.save();
+    if (shakeFrames > 0) {
+        const dx = (Math.random() - 0.5) * 10;
+        const dy = (Math.random() - 0.5) * 10;
+        ctx.translate(dx, dy);
+        shakeFrames--;
+    }
+
     drawBackground();
     drawObstacles();
+    updateAndDrawParticles();
     drawDinosaur();
+    ctx.restore();
 }
 
-// --------------------------------
-// MAIN GAME LOOP
-// --------------------------------
-
 function gameLoop() {
-
     if (!gameRunning) return;
 
-    backgroundOffset += speed * 0.3;
+    frameCount++;
+
+    // Update clouds & ambient dust
+    clouds.forEach(c => {
+        c.x -= speed * c.speedFactor;
+        if (c.x < -100) c.x = canvas.width + 60;
+    });
+
+    ambientDust.forEach(d => {
+        d.x -= speed * d.speedFactor;
+        d.y += Math.sin(frameCount * 0.04 + d.drift) * 0.35;
+        if (d.x < 0) {
+            d.x = canvas.width;
+            d.y = Math.random() * (canvas.height - SETTINGS.groundHeight);
+        }
+    });
 
     updateDinosaur();
-
     if (!gameRunning) return;
 
     updateObstacles();
-
     if (!gameRunning) return;
 
     drawGame();
-
     animationFrame = requestAnimationFrame(gameLoop);
 }
 
-// --------------------------------
-// START BUTTON
-// --------------------------------
-
 startButton.addEventListener("click", resetGame);
 
-// --------------------------------
-// START SCREEN
-// --------------------------------
-
 function drawStartScreen() {
+    dinosaur = {
+        x: 78,
+        y: 260,
+        width: 58,
+        height: 44,
+        velocity: 0,
+        angle: -0.1,
+        flapTimer: 0
+    };
 
     drawBackground();
+    drawDinosaur();
 
-    if (imageLoaded) {
-        ctx.drawImage(pterodactylImage, 75, 260, 55, 45);
-    } else {
-        ctx.font = "40px Arial";
-        ctx.fillText("🦅", 75, 300);
-    }
+    ctx.fillStyle = "rgba(15, 28, 40, 0.45)";
+    ctx.fillRect(45, 165, canvas.width - 90, 95);
 
-    ctx.fillStyle = "#345c83";
+    ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
 
-    ctx.font = "bold 28px Arial";
-    ctx.fillText("Ready to Fly?", canvas.width / 2, 210);
+    ctx.font = "bold 28px 'Segoe UI', Arial";
+    ctx.fillText("Ready to Fly?", canvas.width / 2, 208);
 
-    ctx.font = "17px Arial";
-    ctx.fillText("Tap Start Game to begin!", canvas.width / 2, 245);
+    ctx.font = "16px 'Segoe UI', Arial";
+    ctx.fillText("Tap Start Game to take flight!", canvas.width / 2, 240);
 }
 
 drawStartScreen();
-
 </script>
 </body>
 </html>
