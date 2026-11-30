@@ -145,7 +145,7 @@ const SETTINGS = {
     gravity: 0.32,
     flapStrength: -6.0,
 
-    obstacleSpacing: 160
+    obstacleSpacing: 155
 };
 
 // --------------------------------
@@ -223,11 +223,11 @@ function createObstacle(x) {
 
         if (type === "tree") {
             obstacle.width = 100;
-            obstacle.height = 280 + Math.random() * 70;
+            obstacle.height = 250 + Math.random() * 70;
             obstacle.y = 575 - obstacle.height;
         } else {
             obstacle.width = 150;
-            obstacle.height = 190 + Math.random() * 65;
+            obstacle.height = 280 + Math.random() * 65;
             obstacle.y = 575 - obstacle.height;
         }
 
@@ -240,7 +240,7 @@ function createObstacle(x) {
         obstacle.type = type;
         obstacle.width = 95;
         obstacle.height = 95;
-        obstacle.y = 120 + Math.random() * 280;
+        obstacle.y = 130 + Math.random() * 280;
 
         nextObstacleType = "ground";
     }
