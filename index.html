@@ -4,13 +4,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-
 <title>Pterodactyl Adventure</title>
 
 <style>
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
@@ -84,7 +81,6 @@ button:active {
 </head>
 
 <body>
-
 <div class="game-container">
 
     <h1>🦕 Pterodactyl Adventure</h1>
@@ -105,7 +101,6 @@ button:active {
 </div>
 
 <script>
-
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
@@ -114,7 +109,7 @@ const levelDisplay = document.getElementById("level");
 const startButton = document.getElementById("startButton");
 
 // --------------------------------
-// LOAD PTERODACTYL IMAGE
+// PTERODACTYL IMAGE
 // --------------------------------
 
 const pterodactylImage = new Image();
@@ -145,7 +140,7 @@ const SETTINGS = {
     gravity: 0.32,
     flapStrength: -6.0,
 
-    obstacleSpacing: 155
+    obstacleSpacing: 165
 };
 
 // --------------------------------
@@ -223,11 +218,11 @@ function createObstacle(x) {
 
         if (type === "tree") {
             obstacle.width = 100;
-            obstacle.height = 250 + Math.random() * 70;
+            obstacle.height = 230 + Math.random() * 70;
             obstacle.y = 575 - obstacle.height;
         } else {
             obstacle.width = 150;
-            obstacle.height = 280 + Math.random() * 65;
+            obstacle.height = 190 + Math.random() * 65;
             obstacle.y = 575 - obstacle.height;
         }
 
@@ -238,9 +233,11 @@ function createObstacle(x) {
         const type = Math.random() < 0.5 ? "pterosaur" : "bird";
 
         obstacle.type = type;
-        obstacle.width = 95;
+        obstacle.width = 110;
         obstacle.height = 95;
-        obstacle.y = 130 + Math.random() * 280;
+
+        // Enemies now appear across almost the entire sky.
+        obstacle.y = 15 + Math.random() * 350;
 
         nextObstacleType = "ground";
     }
@@ -249,7 +246,7 @@ function createObstacle(x) {
 }
 
 // --------------------------------
-// DRAW BACKGROUND
+// BACKGROUND
 // --------------------------------
 
 function drawBackground() {
@@ -307,7 +304,7 @@ function drawCloud(x, y) {
 }
 
 // --------------------------------
-// DRAW MAIN PTERODACTYL
+// MAIN PTERODACTYL
 // --------------------------------
 
 function drawDinosaur() {
@@ -330,13 +327,13 @@ function drawDinosaur() {
 }
 
 // --------------------------------
-// DRAW PREHISTORIC TREES
+// TREES
 // --------------------------------
 
 function drawTree(x, y, width, height) {
 
-    // Trunk
     ctx.fillStyle = "#795334";
+
     ctx.fillRect(
         x + width * 0.38,
         y + height * 0.3,
@@ -344,7 +341,6 @@ function drawTree(x, y, width, height) {
         height * 0.7
     );
 
-    // Leaves
     ctx.fillStyle = "#277b48";
 
     for (let i = 0; i < 4; i++) {
@@ -364,7 +360,6 @@ function drawTree(x, y, width, height) {
         ctx.fill();
     }
 
-    // Highlights
     ctx.fillStyle = "#50a85d";
 
     ctx.beginPath();
@@ -374,7 +369,7 @@ function drawTree(x, y, width, height) {
 }
 
 // --------------------------------
-// DRAW MOUNTAINS
+// MOUNTAINS
 // --------------------------------
 
 function drawMountain(x, y, width, height) {
@@ -388,7 +383,6 @@ function drawMountain(x, y, width, height) {
     ctx.closePath();
     ctx.fill();
 
-    // Rocky peak
     ctx.fillStyle = "#e7f1ed";
 
     ctx.beginPath();
@@ -401,7 +395,7 @@ function drawMountain(x, y, width, height) {
 }
 
 // --------------------------------
-// DRAW FLYING PTEROSAUR
+// FLYING PTEROSAUR
 // --------------------------------
 
 function drawFlyingPterosaur(x, y, width, height) {
@@ -413,7 +407,6 @@ function drawFlyingPterosaur(x, y, width, height) {
     ctx.strokeStyle = "#642d3d";
     ctx.lineWidth = 3;
 
-    // Wings
     ctx.beginPath();
     ctx.moveTo(-8, 0);
     ctx.lineTo(-width / 2, -height / 2);
@@ -425,20 +418,16 @@ function drawFlyingPterosaur(x, y, width, height) {
     ctx.fill();
     ctx.stroke();
 
-    // Body
     ctx.fillStyle = "#c46c69";
     ctx.beginPath();
     ctx.ellipse(0, 5, 22, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Head
     ctx.beginPath();
     ctx.arc(20, -5, 10, 0, Math.PI * 2);
     ctx.fill();
 
-    // Beak
     ctx.fillStyle = "#e3a04c";
-
     ctx.beginPath();
     ctx.moveTo(28, -8);
     ctx.lineTo(48, -4);
@@ -446,7 +435,6 @@ function drawFlyingPterosaur(x, y, width, height) {
     ctx.closePath();
     ctx.fill();
 
-    // Eye
     ctx.fillStyle = "white";
     ctx.beginPath();
     ctx.arc(23, -8, 3, 0, Math.PI * 2);
@@ -456,7 +444,7 @@ function drawFlyingPterosaur(x, y, width, height) {
 }
 
 // --------------------------------
-// DRAW FLYING PREHISTORIC BIRD
+// FLYING PREHISTORIC BIRD
 // --------------------------------
 
 function drawFlyingBird(x, y, width, height) {
@@ -466,7 +454,6 @@ function drawFlyingBird(x, y, width, height) {
 
     ctx.fillStyle = "#514477";
 
-    // Wings
     ctx.beginPath();
     ctx.moveTo(0, 5);
     ctx.lineTo(-width / 2, -height / 2);
@@ -477,19 +464,15 @@ function drawFlyingBird(x, y, width, height) {
     ctx.closePath();
     ctx.fill();
 
-    // Body
     ctx.beginPath();
     ctx.ellipse(0, 8, 22, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Head
     ctx.beginPath();
     ctx.arc(20, 0, 10, 0, Math.PI * 2);
     ctx.fill();
 
-    // Beak
     ctx.fillStyle = "#e4a33d";
-
     ctx.beginPath();
     ctx.moveTo(28, -2);
     ctx.lineTo(48, 5);
@@ -501,7 +484,7 @@ function drawFlyingBird(x, y, width, height) {
 }
 
 // --------------------------------
-// DRAW ALL OBSTACLES
+// DRAW OBSTACLES
 // --------------------------------
 
 function drawObstacles() {
@@ -509,39 +492,19 @@ function drawObstacles() {
     obstacles.forEach(obstacle => {
 
         if (obstacle.type === "tree") {
-            drawTree(
-                obstacle.x,
-                obstacle.y,
-                obstacle.width,
-                obstacle.height
-            );
+            drawTree(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
         }
 
         if (obstacle.type === "mountain") {
-            drawMountain(
-                obstacle.x,
-                obstacle.y,
-                obstacle.width,
-                obstacle.height
-            );
+            drawMountain(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
         }
 
         if (obstacle.type === "pterosaur") {
-            drawFlyingPterosaur(
-                obstacle.x,
-                obstacle.y,
-                obstacle.width,
-                obstacle.height
-            );
+            drawFlyingPterosaur(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
         }
 
         if (obstacle.type === "bird") {
-            drawFlyingBird(
-                obstacle.x,
-                obstacle.y,
-                obstacle.width,
-                obstacle.height
-            );
+            drawFlyingBird(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
         }
     });
 }
@@ -635,7 +598,6 @@ function updateObstacles() {
             return;
         }
 
-        // Score for passing an obstacle
         if (
             !obstacle.scored &&
             obstacle.x + obstacle.width < dinosaur.x
@@ -713,18 +675,10 @@ function endGame() {
     ctx.fillText("Game Over!", canvas.width / 2, 260);
 
     ctx.font = "20px Arial";
-    ctx.fillText(
-        "You scored " + score + " points!",
-        canvas.width / 2,
-        305
-    );
+    ctx.fillText("You scored " + score + " points!", canvas.width / 2, 305);
 
     ctx.font = "17px Arial";
-    ctx.fillText(
-        "Try again!",
-        canvas.width / 2,
-        345
-    );
+    ctx.fillText("Try again!", canvas.width / 2, 345);
 
     startButton.textContent = "Play Again";
 }
@@ -756,25 +710,13 @@ function winGame() {
     ctx.fillStyle = "white";
 
     ctx.font = "bold 23px Arial";
-    ctx.fillText(
-        "Pterodactyl Champion!",
-        canvas.width / 2,
-        325
-    );
+    ctx.fillText("Pterodactyl Champion!", canvas.width / 2, 325);
 
     ctx.font = "19px Arial";
-    ctx.fillText(
-        "You completed all 5 levels!",
-        canvas.width / 2,
-        365
-    );
+    ctx.fillText("You completed all 5 levels!", canvas.width / 2, 365);
 
     ctx.font = "17px Arial";
-    ctx.fillText(
-        "Amazing flying!",
-        canvas.width / 2,
-        400
-    );
+    ctx.fillText("Amazing flying!", canvas.width / 2, 400);
 
     startButton.textContent = "Play Again";
 }
@@ -784,7 +726,6 @@ function winGame() {
 // --------------------------------
 
 function drawGame() {
-
     drawBackground();
     drawObstacles();
     drawDinosaur();
@@ -828,17 +769,8 @@ function drawStartScreen() {
     drawBackground();
 
     if (imageLoaded) {
-
-        ctx.drawImage(
-            pterodactylImage,
-            75,
-            260,
-            55,
-            45
-        );
-
+        ctx.drawImage(pterodactylImage, 75, 260, 55, 45);
     } else {
-
         ctx.font = "40px Arial";
         ctx.fillText("🦅", 75, 300);
     }
@@ -847,18 +779,10 @@ function drawStartScreen() {
     ctx.textAlign = "center";
 
     ctx.font = "bold 28px Arial";
-    ctx.fillText(
-        "Ready to Fly?",
-        canvas.width / 2,
-        210
-    );
+    ctx.fillText("Ready to Fly?", canvas.width / 2, 210);
 
     ctx.font = "17px Arial";
-    ctx.fillText(
-        "Tap Start Game to begin!",
-        canvas.width / 2,
-        245
-    );
+    ctx.fillText("Tap Start Game to begin!", canvas.width / 2, 245);
 }
 
 drawStartScreen();
