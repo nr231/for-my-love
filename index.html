@@ -1,995 +1,618 @@
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
-<meta name="viewport"
-content="width=device-width,
-initial-scale=1,
-maximum-scale=1,
-user-scalable=no,
-viewport-fit=cover">
-
-<title>Dino Love Adventure 🦖</title>
+<title>Pterodactyl Adventure</title>
 
 <style>
-
 * {
-    margin: 0;
-    padding: 0;
     box-sizing: border-box;
-    -webkit-tap-highlight-color: transparent;
-}
-
-html,
-body {
-    width: 100%;
-    height: 100%;
-
-    overflow: hidden;
-    overscroll-behavior: none;
-
-    font-family: Arial, sans-serif;
 }
 
 body {
-    background: linear-gradient(
-        180deg,
-        #bdeaff,
-        #e8faff
-    );
-
+    margin: 0;
+    min-height: 100vh;
     display: flex;
-    align-items: center;
     justify-content: center;
-
-    padding:
-        env(safe-area-inset-top)
-        env(safe-area-inset-right)
-        env(safe-area-inset-bottom)
-        env(safe-area-inset-left);
+    align-items: center;
+    overflow: hidden;
+    background: linear-gradient(#b8e7ff, #e8f8ff);
+    font-family: Arial, sans-serif;
+    touch-action: manipulation;
 }
 
-/* GAME CONTAINER */
-
-#gameContainer {
+.game-container {
     width: 100%;
-    max-width: 650px;
-
-    padding: 15px;
-
+    max-width: 500px;
+    padding: 12px;
     text-align: center;
 }
 
-/* TITLE */
-
-#gameTitle {
-    color: #4b6842;
-
-    font-size: clamp(25px, 6vw, 38px);
-
-    margin-bottom: 8px;
+h1 {
+    color: #345c83;
+    margin: 5px 0 10px;
+    font-size: 26px;
 }
 
-#gameSubtitle {
-    color: #66815e;
-
-    font-size: 15px;
-
-    margin-bottom: 15px;
-}
-
-/* SCORE */
-
-#gameInfo {
+.game-info {
     display: flex;
-    justify-content: space-between;
-
-    gap: 8px;
-
-    margin-bottom: 10px;
-
-    color: #4b6842;
-
+    justify-content: space-around;
+    color: #345c83;
+    font-size: 17px;
     font-weight: bold;
-    font-size: 15px;
+    margin-bottom: 10px;
 }
 
-/* GAME CANVAS */
-
-#gameCanvas {
+canvas {
     display: block;
-
     width: 100%;
-    height: 280px;
-
-    background: #dff5ff;
-
-    border: 4px solid #8cbd8b;
-    border-radius: 18px;
-
+    max-width: 460px;
+    height: auto;
+    margin: auto;
+    border: 4px solid white;
+    border-radius: 16px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+    background: #a9e3ff;
     touch-action: none;
 }
 
-/* MESSAGE */
-
-#gameMessage {
-    color: #4b6842;
-
-    font-size: 16px;
-    font-weight: bold;
-
-    min-height: 25px;
-
-    margin: 15px 0;
+.instructions {
+    color: #345c83;
+    font-size: 14px;
+    margin-top: 10px;
 }
 
-/* BUTTON */
-
-#startButton {
+button {
+    margin-top: 12px;
+    padding: 12px 28px;
     border: none;
-    border-radius: 15px;
-
-    padding: 15px 35px;
-
-    background: #76b86a;
+    border-radius: 25px;
+    background: #527eb5;
     color: white;
-
-    font-size: 18px;
+    font-size: 17px;
     font-weight: bold;
-
     cursor: pointer;
-
-    box-shadow: 0 5px 0 #528c48;
 }
 
-#startButton:active {
-    transform: translateY(3px);
-
-    box-shadow: 0 2px 0 #528c48;
+button:active {
+    transform: scale(0.96);
 }
-
-/* MOBILE */
-
-@media (max-height: 600px) {
-
-    #gameCanvas {
-        height: 220px;
-    }
-
-    #gameContainer {
-        padding: 8px;
-    }
-
-    #gameTitle {
-        font-size: 25px;
-    }
-
-    #gameSubtitle {
-        margin-bottom: 8px;
-    }
-
-    #gameMessage {
-        margin: 8px 0;
-    }
-
-}
-
 </style>
 </head>
 
 <body>
 
-<div id="gameContainer">
+<div class="game-container">
 
-    <h1 id="gameTitle">
-        🦖 Dino Love Adventure
-    </h1>
+    <h1>🦕 Pterodactyl Adventure</h1>
 
-    <p id="gameSubtitle">
-        Help your dinosaur reach the end!
-    </p>
-
-    <div id="gameInfo">
-
-        <span id="levelDisplay">
-            Level 1
-        </span>
-
-        <span id="scoreDisplay">
-            Score: 0
-        </span>
-
-        <span id="speedDisplay">
-            Speed: 1x
-        </span>
-
+    <div class="game-info">
+        <span>Score: <span id="score">0</span></span>
+        <span>Level: <span id="level">1</span>/5</span>
     </div>
 
-    <canvas id="gameCanvas"></canvas>
+    <canvas id="gameCanvas" width="460" height="600"></canvas>
 
-    <p id="gameMessage">
-        Tap Start, then tap to jump!
-    </p>
+    <div class="instructions">
+        Tap the screen or press SPACE to fly!
+    </div>
 
-    <button id="startButton">
-        Start Game ❤️
-    </button>
+    <button id="startButton">Start Game</button>
 
 </div>
 
 <script>
-
-/* =====================================
-   DINOSAUR GAME
-   ===================================== */
-
-
-/* =====================================
-   GAME SETTINGS
-   CHANGE THESE TO CUSTOMIZE THE GAME
-   ===================================== */
-
-const SETTINGS = {
-
-    // How many levels the game has
-    totalLevels: 5,
-
-    // How many obstacles to pass per level
-    obstaclesPerLevel: 5,
-
-    // Starting speed
-    startingSpeed: 4,
-
-    // How much faster each level gets
-    speedIncrease: 1.5,
-
-    // Dinosaur jump strength
-    jumpStrength: 12,
-
-    // Gravity
-    gravity: 0.55,
-
-    // How often obstacles appear
-    obstacleSpacing: 250
-
-};
-
-
-/* =====================================
-   GET HTML ELEMENTS
-   ===================================== */
-
 const canvas = document.getElementById("gameCanvas");
-
 const ctx = canvas.getContext("2d");
 
-const levelDisplay = document.getElementById("levelDisplay");
-
-const scoreDisplay = document.getElementById("scoreDisplay");
-
-const speedDisplay = document.getElementById("speedDisplay");
-
-const gameMessage = document.getElementById("gameMessage");
-
+const scoreDisplay = document.getElementById("score");
+const levelDisplay = document.getElementById("level");
 const startButton = document.getElementById("startButton");
 
+// --------------------------------
+// LOAD PTERODACTYL IMAGE
+// --------------------------------
 
-/* =====================================
-   CANVAS SIZE
-   ===================================== */
+const pterodactylImage = new Image();
+pterodactylImage.src = "pterodactyl.png";
 
-let canvasWidth = 0;
-let canvasHeight = 0;
+let imageLoaded = false;
 
-let groundY = 0;
-
-function resizeCanvas() {
-
-    const rect = canvas.getBoundingClientRect();
-
-    const pixelRatio = window.devicePixelRatio || 1;
-
-    canvasWidth = rect.width;
-    canvasHeight = rect.height;
-
-    canvas.width = canvasWidth * pixelRatio;
-    canvas.height = canvasHeight * pixelRatio;
-
-    ctx.setTransform(
-        pixelRatio,
-        0,
-        0,
-        pixelRatio,
-        0,
-        0
-    );
-
-    groundY = canvasHeight - 35;
-
-    dinosaur.y = groundY - dinosaur.height;
-
-}
-
-window.addEventListener("resize", resizeCanvas);
-
-
-/* =====================================
-   DINOSAUR
-   ===================================== */
-
-const dinosaur = {
-
-    x: 55,
-
-    y: 0,
-
-    width: 48,
-
-    height: 48,
-
-    velocityY: 0,
-
-    jumping: false
-
+pterodactylImage.onload = () => {
+    imageLoaded = true;
 };
 
+pterodactylImage.onerror = () => {
+    console.error("Could not load pterodactyl.png. Check the image filename and folder.");
+};
 
-/* =====================================
-   GAME VARIABLES
-   ===================================== */
+// --------------------------------
+// GAME SETTINGS
+// --------------------------------
 
-let gameRunning = false;
+const SETTINGS = {
+    totalLevels: 5,
+    pointsPerLevel: 7,
 
-let gameOver = false;
+    startingSpeed: 2.8,
+    speedIncrease: 0.6,
 
-let gameWon = false;
+    gravity: 0.28,
+    flapStrength: -5.5,
 
-let score = 0;
+    obstacleSpacing: 175,
+    startingGap: 175,
+    gapDecrease: 10
+};
 
-let level = 1;
+// --------------------------------
+// GAME VARIABLES
+// --------------------------------
 
-let obstaclesPassed = 0;
-
+let dinosaur;
 let obstacles = [];
 
-let obstacleTimer = 0;
+let score = 0;
+let level = 1;
+let speed = SETTINGS.startingSpeed;
+
+let gameRunning = false;
+let gameOver = false;
+let gameWon = false;
 
 let animationFrame;
 
+// --------------------------------
+// RESET GAME
+// --------------------------------
 
-/* =====================================
-   GET CURRENT GAME SPEED
-   ===================================== */
+function resetGame() {
 
-function getGameSpeed() {
-
-    return SETTINGS.startingSpeed +
-        (level - 1) * SETTINGS.speedIncrease;
-
-}
-
-
-/* =====================================
-   UPDATE SCORE DISPLAY
-   ===================================== */
-
-function updateDisplay() {
-
-    levelDisplay.textContent =
-        "Level " + level;
-
-    scoreDisplay.textContent =
-        "Score: " + score;
-
-    speedDisplay.textContent =
-        "Speed: " + level + "x";
-
-}
-
-
-/* =====================================
-   START GAME
-   ===================================== */
-
-function startGame() {
-
-    cancelAnimationFrame(animationFrame);
-
-    gameRunning = true;
-
-    gameOver = false;
-
-    gameWon = false;
-
-    score = 0;
-
-    level = 1;
-
-    obstaclesPassed = 0;
+    dinosaur = {
+        x: 75,
+        y: 280,
+        width: 55,
+        height: 45,
+        velocity: 0
+    };
 
     obstacles = [];
 
-    obstacleTimer = 0;
+    score = 0;
+    level = 1;
+    speed = SETTINGS.startingSpeed;
 
-    dinosaur.velocityY = 0;
+    gameRunning = true;
+    gameOver = false;
+    gameWon = false;
 
-    dinosaur.jumping = false;
-
-    dinosaur.y = groundY - dinosaur.height;
+    scoreDisplay.textContent = score;
+    levelDisplay.textContent = level;
 
     startButton.textContent = "Restart Game";
 
-    gameMessage.textContent =
-        "Tap anywhere to jump! ❤️";
+    createObstacle(460);
+    createObstacle(460 + SETTINGS.obstacleSpacing);
 
-    updateDisplay();
-
+    cancelAnimationFrame(animationFrame);
     gameLoop();
-
 }
 
+// --------------------------------
+// CREATE TOP AND BOTTOM OBSTACLES
+// --------------------------------
 
-/* =====================================
-   JUMP
-   ===================================== */
+function createObstacle(x) {
 
-function jump() {
+    const gap = Math.max(
+        110,
+        SETTINGS.startingGap - (level - 1) * SETTINGS.gapDecrease
+    );
 
-    if (!gameRunning) return;
+    const minimumTop = 65;
+    const maximumTop = canvas.height - gap - 120;
 
-    if (!dinosaur.jumping) {
-
-        dinosaur.velocityY =
-            -SETTINGS.jumpStrength;
-
-        dinosaur.jumping = true;
-
-    }
-
-}
-
-
-/* =====================================
-   GAME OVER
-   ===================================== */
-
-function endGame() {
-
-    gameRunning = false;
-
-    gameOver = true;
-
-    gameMessage.textContent =
-        "Oh no! Try again, dinosaur! 💗";
-
-    startButton.textContent =
-        "Play Again ❤️";
-
-}
-
-
-/* =====================================
-   WIN GAME
-   ===================================== */
-
-function winGame() {
-
-    gameRunning = false;
-
-    gameWon = true;
-
-    gameMessage.textContent =
-        "You did it! You reached the end! 💖🦖";
-
-    startButton.textContent =
-        "Play Again ❤️";
-
-}
-
-
-/* =====================================
-   CREATE OBSTACLE
-   ===================================== */
-
-function createObstacle() {
-
-    const height =
-        30 + Math.random() * 20;
-
-    const width =
-        22 + Math.random() * 12;
+    const topHeight = Math.random() * (maximumTop - minimumTop) + minimumTop;
 
     obstacles.push({
-
-        x: canvasWidth + 20,
-
-        y: groundY - height,
-
-        width: width,
-
-        height: height
-
+        x: x,
+        width: 65,
+        topHeight: topHeight,
+        gap: gap,
+        scored: false
     });
-
 }
 
-
-/* =====================================
-   DRAW BACKGROUND
-   ===================================== */
+// --------------------------------
+// DRAW BACKGROUND
+// --------------------------------
 
 function drawBackground() {
 
-    // Sky
-    ctx.fillStyle = "#dff5ff";
+    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
 
-    ctx.fillRect(
-        0,
-        0,
-        canvasWidth,
-        canvasHeight
-    );
+    gradient.addColorStop(0, "#8ed5ff");
+    gradient.addColorStop(1, "#e0f7ff");
 
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Clouds
-    ctx.fillStyle = "white";
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
 
-    drawCloud(80, 45);
-
-    drawCloud(canvasWidth - 100, 70);
-
+    drawCloud(80, 100);
+    drawCloud(300, 170);
+    drawCloud(200, 45);
 
     // Ground
-    ctx.fillStyle = "#9ed18e";
+    ctx.fillStyle = "#83c96b";
+    ctx.fillRect(0, canvas.height - 25, canvas.width, 25);
 
-    ctx.fillRect(
-        0,
-        groundY,
-        canvasWidth,
-        canvasHeight - groundY
-    );
-
-
-    // Ground line
-    ctx.strokeStyle = "#6da75d";
-
-    ctx.lineWidth = 3;
-
-    ctx.beginPath();
-
-    ctx.moveTo(0, groundY);
-
-    ctx.lineTo(canvasWidth, groundY);
-
-    ctx.stroke();
-
-
-    // Small ground marks
-    ctx.fillStyle = "#6da75d";
-
-    for (let i = 0; i < canvasWidth; i += 45) {
-
-        ctx.fillRect(
-            i,
-            groundY + 15,
-            15,
-            3
-        );
-
-    }
-
+    ctx.fillStyle = "#5aab50";
+    ctx.fillRect(0, canvas.height - 25, canvas.width, 5);
 }
-
-
-/* =====================================
-   DRAW CLOUD
-   ===================================== */
 
 function drawCloud(x, y) {
 
     ctx.beginPath();
-
     ctx.arc(x, y, 18, 0, Math.PI * 2);
-
-    ctx.arc(x + 20, y - 10, 22, 0, Math.PI * 2);
-
-    ctx.arc(x + 42, y, 18, 0, Math.PI * 2);
-
+    ctx.arc(x + 20, y - 10, 23, 0, Math.PI * 2);
+    ctx.arc(x + 43, y, 18, 0, Math.PI * 2);
     ctx.fill();
-
 }
 
-
-/* =====================================
-   DRAW DINOSAUR
-   ===================================== */
+// --------------------------------
+// DRAW PTERODACTYL
+// --------------------------------
 
 function drawDinosaur() {
 
-    ctx.font = "48px Arial";
+    if (imageLoaded) {
 
-    ctx.textAlign = "center";
+        ctx.save();
 
-    ctx.textBaseline = "middle";
+        // Draw the PNG
+        ctx.drawImage(
+            pterodactylImage,
+            dinosaur.x,
+            dinosaur.y,
+            dinosaur.width,
+            dinosaur.height
+        );
 
-    ctx.fillText(
-        "🦖",
-        dinosaur.x + dinosaur.width / 2,
-        dinosaur.y + dinosaur.height / 2
-    );
+        ctx.restore();
 
+    } else {
+
+        // Temporary placeholder while the PNG loads
+        ctx.font = "40px Arial";
+        ctx.fillText("🦅", dinosaur.x, dinosaur.y + 40);
+    }
 }
 
+// --------------------------------
+// DRAW OBSTACLES
+// --------------------------------
 
-/* =====================================
-   DRAW CACTUS
-   ===================================== */
+function drawObstacles() {
 
-function drawCactus(obstacle) {
+    obstacles.forEach(obstacle => {
 
-    ctx.fillStyle = "#398c45";
+        const bottomY = obstacle.topHeight + obstacle.gap;
 
-    // Main cactus
-    ctx.fillRect(
-        obstacle.x,
-        obstacle.y,
-        obstacle.width,
-        obstacle.height
-    );
+        // Top obstacle
+        ctx.fillStyle = "#478d53";
+        ctx.fillRect(
+            obstacle.x,
+            0,
+            obstacle.width,
+            obstacle.topHeight
+        );
 
-    // Left arm
-    ctx.fillRect(
-        obstacle.x - 8,
-        obstacle.y + obstacle.height * 0.4,
-        8,
-        7
-    );
+        // Top obstacle end
+        ctx.fillStyle = "#347644";
+        ctx.fillRect(
+            obstacle.x - 5,
+            obstacle.topHeight - 18,
+            obstacle.width + 10,
+            18
+        );
 
-    ctx.fillRect(
-        obstacle.x - 8,
-        obstacle.y + obstacle.height * 0.25,
-        7,
-        obstacle.height * 0.15
-    );
+        // Bottom obstacle
+        ctx.fillStyle = "#478d53";
+        ctx.fillRect(
+            obstacle.x,
+            bottomY,
+            obstacle.width,
+            canvas.height - bottomY - 25
+        );
 
-    // Right arm
-    ctx.fillRect(
-        obstacle.x + obstacle.width,
-        obstacle.y + obstacle.height * 0.55,
-        8,
-        7
-    );
+        // Bottom obstacle end
+        ctx.fillStyle = "#347644";
+        ctx.fillRect(
+            obstacle.x - 5,
+            bottomY,
+            obstacle.width + 10,
+            18
+        );
 
-    ctx.fillRect(
-        obstacle.x + obstacle.width + 1,
-        obstacle.y + obstacle.height * 0.35,
-        7,
-        obstacle.height * 0.2
-    );
-
+    });
 }
 
+// --------------------------------
+// FLYING MOVEMENT
+// --------------------------------
 
-/* =====================================
-   COLLISION DETECTION
-   ===================================== */
-
-function checkCollision(dino, obstacle) {
-
-    // Smaller hitbox makes the game feel fair
-    const padding = 8;
-
-    return (
-
-        dino.x + padding <
-        obstacle.x + obstacle.width &&
-
-        dino.x + dino.width - padding >
-        obstacle.x &&
-
-        dino.y + padding <
-        obstacle.y + obstacle.height &&
-
-        dino.y + dino.height - padding >
-        obstacle.y
-
-    );
-
-}
-
-
-/* =====================================
-   UPDATE GAME
-   ===================================== */
-
-function updateGame() {
+function flap() {
 
     if (!gameRunning) return;
 
+    dinosaur.velocity = SETTINGS.flapStrength;
+}
 
-    /* Dinosaur gravity */
+function handleInput(event) {
 
-    dinosaur.velocityY += SETTINGS.gravity;
+    if (event.type === "keydown") {
 
-    dinosaur.y += dinosaur.velocityY;
-
-
-    /* Stop dinosaur at ground */
-
-    if (dinosaur.y + dinosaur.height >= groundY) {
-
-        dinosaur.y = groundY - dinosaur.height;
-
-        dinosaur.velocityY = 0;
-
-        dinosaur.jumping = false;
-
-    }
-
-
-    /* Create obstacles */
-
-    obstacleTimer++;
-
-    if (obstacleTimer >= SETTINGS.obstacleSpacing / getGameSpeed()) {
-
-        createObstacle();
-
-        obstacleTimer = 0;
-
-    }
-
-
-    /* Move obstacles */
-
-    for (let i = obstacles.length - 1; i >= 0; i--) {
-
-        const obstacle = obstacles[i];
-
-        obstacle.x -= getGameSpeed();
-
-
-        /* Check collision */
-
-        if (checkCollision(dinosaur, obstacle)) {
-
-            endGame();
-
+        if (event.code !== "Space" && event.code !== "ArrowUp") {
             return;
-
         }
 
+        event.preventDefault();
+    }
 
-        /* Remove obstacles */
+    if (!gameRunning) return;
 
-        if (obstacle.x + obstacle.width < 0) {
+    flap();
+}
 
-            obstacles.splice(i, 1);
+canvas.addEventListener("pointerdown", handleInput);
+document.addEventListener("keydown", handleInput);
+
+// --------------------------------
+// UPDATE PTERODACTYL
+// --------------------------------
+
+function updateDinosaur() {
+
+    dinosaur.velocity += SETTINGS.gravity;
+    dinosaur.y += dinosaur.velocity;
+
+    // Ceiling collision
+    if (dinosaur.y <= 0) {
+        endGame();
+    }
+
+    // Ground collision
+    if (dinosaur.y + dinosaur.height >= canvas.height - 25) {
+        endGame();
+    }
+}
+
+// --------------------------------
+// UPDATE OBSTACLES
+// --------------------------------
+
+function updateObstacles() {
+
+    obstacles.forEach(obstacle => {
+
+        obstacle.x -= speed;
+
+        // Score when passing an obstacle
+        if (!obstacle.scored &&
+            obstacle.x + obstacle.width < dinosaur.x) {
+
+            obstacle.scored = true;
 
             score++;
 
-            obstaclesPassed++;
+            scoreDisplay.textContent = score;
 
-            updateDisplay();
-
-
-            /* LEVEL PROGRESSION */
-
-            if (
-                obstaclesPassed %
-                SETTINGS.obstaclesPerLevel === 0
-            ) {
-
-                if (level < SETTINGS.totalLevels) {
-
-                    level++;
-
-                    gameMessage.textContent =
-                        "Level " + level +
-                        "! You're getting faster! 💗";
-
-                    updateDisplay();
-
-                } else {
-
-                    winGame();
-
-                    return;
-
-                }
-
-            }
-
+            checkLevel();
         }
 
-    }
+        // Collision detection
+        const dinosaurRight = dinosaur.x + dinosaur.width;
+        const dinosaurBottom = dinosaur.y + dinosaur.height;
 
+        const overlapsHorizontally =
+            dinosaurRight > obstacle.x &&
+            dinosaur.x < obstacle.x + obstacle.width;
+
+        const hitsTop =
+            dinosaur.y < obstacle.topHeight;
+
+        const hitsBottom =
+            dinosaurBottom > obstacle.topHeight + obstacle.gap;
+
+        if (overlapsHorizontally && (hitsTop || hitsBottom)) {
+            endGame();
+        }
+
+    });
+
+    // Remove obstacles that leave the screen
+    obstacles = obstacles.filter(obstacle =>
+        obstacle.x + obstacle.width > 0
+    );
+
+    // Create new obstacles
+    if (
+        obstacles.length > 0 &&
+        obstacles[obstacles.length - 1].x <
+        canvas.width - SETTINGS.obstacleSpacing
+    ) {
+        createObstacle(canvas.width);
+    }
 }
 
+// --------------------------------
+// LEVEL PROGRESSION
+// --------------------------------
 
-/* =====================================
-   DRAW GAME
-   ===================================== */
+function checkLevel() {
+
+    const newLevel =
+        Math.floor(score / SETTINGS.pointsPerLevel) + 1;
+
+    if (newLevel > SETTINGS.totalLevels) {
+        winGame();
+        return;
+    }
+
+    if (newLevel > level) {
+
+        level = newLevel;
+
+        speed =
+            SETTINGS.startingSpeed +
+            (level - 1) * SETTINGS.speedIncrease;
+
+        levelDisplay.textContent = level;
+
+    }
+}
+
+// --------------------------------
+// GAME OVER
+// --------------------------------
+
+function endGame() {
+
+    if (!gameRunning) return;
+
+    gameRunning = false;
+    gameOver = true;
+
+    drawGame();
+
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "white";
+    ctx.textAlign = "center";
+
+    ctx.font = "bold 36px Arial";
+    ctx.fillText("Game Over!", canvas.width / 2, 260);
+
+    ctx.font = "20px Arial";
+    ctx.fillText(
+        "You scored " + score + " points!",
+        canvas.width / 2,
+        305
+    );
+
+    ctx.font = "17px Arial";
+    ctx.fillText(
+        "Tap Restart to try again!",
+        canvas.width / 2,
+        345
+    );
+
+    startButton.textContent = "Play Again";
+}
+
+// --------------------------------
+// WIN GAME
+// --------------------------------
+
+function winGame() {
+
+    if (!gameRunning) return;
+
+    gameRunning = false;
+    gameWon = true;
+
+    drawGame();
+
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "white";
+    ctx.textAlign = "center";
+
+    ctx.font = "bold 34px Arial";
+    ctx.fillText("YOU DID IT!", canvas.width / 2, 250);
+
+    ctx.font = "25px Arial";
+    ctx.fillText("🦕 Pterodactyl Champion!", canvas.width / 2, 300);
+
+    ctx.font = "19px Arial";
+    ctx.fillText("You completed all 5 levels!", canvas.width / 2, 345);
+
+    ctx.font = "17px Arial";
+    ctx.fillText("Amazing flying!", canvas.width / 2, 385);
+
+    startButton.textContent = "Play Again";
+}
+
+// --------------------------------
+// DRAW GAME
+// --------------------------------
 
 function drawGame() {
 
     drawBackground();
-
+    drawObstacles();
     drawDinosaur();
-
-    obstacles.forEach(drawCactus);
-
-
-    /* Start screen */
-
-    if (!gameRunning && !gameOver && !gameWon) {
-
-        ctx.fillStyle = "#4b6842";
-
-        ctx.font = "bold 20px Arial";
-
-        ctx.textAlign = "center";
-
-        ctx.fillText(
-            "Tap Start to Play!",
-            canvasWidth / 2,
-            canvasHeight / 2
-        );
-
-    }
-
-
-    /* Game over screen */
-
-    if (gameOver) {
-
-        ctx.fillStyle = "rgba(255,255,255,0.75)";
-
-        ctx.fillRect(
-            0,
-            0,
-            canvasWidth,
-            canvasHeight
-        );
-
-        ctx.fillStyle = "#d65c7a";
-
-        ctx.font = "bold 30px Arial";
-
-        ctx.textAlign = "center";
-
-        ctx.fillText(
-            "GAME OVER 💔",
-            canvasWidth / 2,
-            canvasHeight / 2
-        );
-
-    }
-
-
-    /* Victory screen */
-
-    if (gameWon) {
-
-        ctx.fillStyle = "rgba(255,255,255,0.75)";
-
-        ctx.fillRect(
-            0,
-            0,
-            canvasWidth,
-            canvasHeight
-        );
-
-        ctx.fillStyle = "#4b6842";
-
-        ctx.font = "bold 27px Arial";
-
-        ctx.textAlign = "center";
-
-        ctx.fillText(
-            "YOU WIN! 💖",
-            canvasWidth / 2,
-            canvasHeight / 2
-        );
-
-    }
-
 }
 
-
-/* =====================================
-   GAME LOOP
-   ===================================== */
+// --------------------------------
+// MAIN GAME LOOP
+// --------------------------------
 
 function gameLoop() {
 
-    updateGame();
+    if (!gameRunning) return;
+
+    updateDinosaur();
+    updateObstacles();
 
     drawGame();
 
     if (gameRunning) {
-
-        animationFrame =
-            requestAnimationFrame(gameLoop);
-
+        animationFrame = requestAnimationFrame(gameLoop);
     }
-
 }
 
+// --------------------------------
+// START BUTTON
+// --------------------------------
 
-/* =====================================
-   CONTROLS
-   ===================================== */
-
-
-/* Start button */
-
-startButton.addEventListener("click", function() {
-
-    startGame();
-
+startButton.addEventListener("click", () => {
+    resetGame();
 });
 
+// --------------------------------
+// INITIAL SCREEN
+// --------------------------------
 
-/* Tap or click canvas to jump */
+function drawStartScreen() {
 
-canvas.addEventListener("pointerdown", function(e) {
+    drawBackground();
 
-    e.preventDefault();
-
-    jump();
-
-});
-
-
-/* Spacebar to jump */
-
-document.addEventListener("keydown", function(e) {
-
-    if (
-        e.code === "Space" &&
-        gameRunning
-    ) {
-
-        e.preventDefault();
-
-        jump();
-
+    if (imageLoaded) {
+        ctx.drawImage(pterodactylImage, 75, 260, 55, 45);
+    } else {
+        ctx.font = "40px Arial";
+        ctx.fillText("🦅", 75, 300);
     }
 
-});
+    ctx.fillStyle = "#345c83";
+    ctx.textAlign = "center";
 
+    ctx.font = "bold 28px Arial";
+    ctx.fillText("Ready to Fly?", canvas.width / 2, 210);
 
-/* =====================================
-   PREVENT MOBILE SCROLLING
-   ===================================== */
+    ctx.font = "17px Arial";
+    ctx.fillText("Tap Start Game to begin!", canvas.width / 2, 245);
+}
 
-document.addEventListener("touchmove", function(e) {
-
-    e.preventDefault();
-
-}, { passive: false });
-
-
-document.addEventListener("gesturestart", function(e) {
-
-    e.preventDefault();
-
-});
-
-
-/* =====================================
-   INITIALIZE
-   ===================================== */
-
-resizeCanvas();
-
-updateDisplay();
-
-drawGame();
+drawStartScreen();
 
 </script>
 
