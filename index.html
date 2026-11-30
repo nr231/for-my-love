@@ -145,7 +145,7 @@ const SETTINGS = {
     gravity: 0.32,
     flapStrength: -6.0,
 
-    obstacleSpacing: 165
+    obstacleSpacing: 160
 };
 
 // --------------------------------
@@ -223,7 +223,7 @@ function createObstacle(x) {
 
         if (type === "tree") {
             obstacle.width = 100;
-            obstacle.height = 230 + Math.random() * 70;
+            obstacle.height = 280 + Math.random() * 70;
             obstacle.y = 575 - obstacle.height;
         } else {
             obstacle.width = 150;
@@ -239,7 +239,7 @@ function createObstacle(x) {
 
         obstacle.type = type;
         obstacle.width = 95;
-        obstacle.height = 75;
+        obstacle.height = 95;
         obstacle.y = 120 + Math.random() * 280;
 
         nextObstacleType = "ground";
