@@ -1,5 +1,7 @@
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
 <meta charset="UTF-8">
 
@@ -10,40 +12,38 @@ maximum-scale=1,
 user-scalable=no,
 viewport-fit=cover">
 
-<title>Welcome Home ❤️</title>
+<title>Dino Love Adventure 🦖</title>
 
 <style>
 
-*{
-    margin:0;
-    padding:0;
-    box-sizing:border-box;
-    -webkit-tap-highlight-color:transparent;
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
 }
 
-html{
-    width:100%;
-    height:100%;
-    background:#000;
-    overflow:hidden;
-    overscroll-behavior:none;
+html,
+body {
+    width: 100%;
+    height: 100%;
+
+    overflow: hidden;
+    overscroll-behavior: none;
+
+    font-family: Arial, sans-serif;
 }
 
-body{
+body {
+    background: linear-gradient(
+        180deg,
+        #bdeaff,
+        #e8faff
+    );
 
-    width:100vw;
-    height:100dvh;
-
-    overflow:hidden;
-    position:fixed;
-    inset:0;
-
-    font-family:sans-serif;
-
-    background:#000 url("5ED5E28B-C2A7-4BB1-8322-678904E31F2D.jpeg") center center no-repeat;
-    background-size:cover;
-
-    touch-action:manipulation;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 
     padding:
         env(safe-area-inset-top)
@@ -52,75 +52,128 @@ body{
         env(safe-area-inset-left);
 }
 
-/* Bouquet */
+/* GAME CONTAINER */
 
-#bouquet{
+#gameContainer {
+    width: 100%;
+    max-width: 650px;
 
-    position:absolute;
-    bottom:45px;
-    right:35px;
+    padding: 15px;
 
-    font-size:75px;
-
-    cursor:pointer;
-    user-select:none;
-
-    animation:float 2s ease-in-out infinite;
-
+    text-align: center;
 }
 
-#bouquet:active{
-    transform:none;
+/* TITLE */
+
+#gameTitle {
+    color: #4b6842;
+
+    font-size: clamp(25px, 6vw, 38px);
+
+    margin-bottom: 8px;
 }
 
-@keyframes float{
+#gameSubtitle {
+    color: #66815e;
 
-0%,100%{
-transform:translateY(0);
+    font-size: 15px;
+
+    margin-bottom: 15px;
 }
 
-50%{
-transform:translateY(-10px);
+/* SCORE */
+
+#gameInfo {
+    display: flex;
+    justify-content: space-between;
+
+    gap: 8px;
+
+    margin-bottom: 10px;
+
+    color: #4b6842;
+
+    font-weight: bold;
+    font-size: 15px;
 }
 
+/* GAME CANVAS */
+
+#gameCanvas {
+    display: block;
+
+    width: 100%;
+    height: 280px;
+
+    background: #dff5ff;
+
+    border: 4px solid #8cbd8b;
+    border-radius: 18px;
+
+    touch-action: none;
 }
 
-/* Hearts */
+/* MESSAGE */
 
-.heart{
+#gameMessage {
+    color: #4b6842;
 
-position:absolute;
+    font-size: 16px;
+    font-weight: bold;
 
-pointer-events:none;
+    min-height: 25px;
 
-animation:rise 4s linear forwards;
-
+    margin: 15px 0;
 }
 
-@keyframes rise{
+/* BUTTON */
 
-0%{
+#startButton {
+    border: none;
+    border-radius: 15px;
 
-transform:
-translateY(0)
-scale(.5)
-rotate(0deg);
+    padding: 15px 35px;
 
-opacity:1;
+    background: #76b86a;
+    color: white;
 
+    font-size: 18px;
+    font-weight: bold;
+
+    cursor: pointer;
+
+    box-shadow: 0 5px 0 #528c48;
 }
 
-100%{
+#startButton:active {
+    transform: translateY(3px);
 
-transform:
-translateY(-900px)
-translateX(var(--drift))
-scale(1.5)
-rotate(360deg);
-
-opacity:0;
-
+    box-shadow: 0 2px 0 #528c48;
 }
+
+/* MOBILE */
+
+@media (max-height: 600px) {
+
+    #gameCanvas {
+        height: 220px;
+    }
+
+    #gameContainer {
+        padding: 8px;
+    }
+
+    #gameTitle {
+        font-size: 25px;
+    }
+
+    #gameSubtitle {
+        margin-bottom: 8px;
+    }
+
+    #gameMessage {
+        margin: 8px 0;
+    }
 
 }
 
@@ -129,88 +182,814 @@ opacity:0;
 
 <body>
 
-<audio id="music" preload="auto">
-    <source src="Favorite Girl.mp3" type="audio/mpeg">
-</audio>
+<div id="gameContainer">
 
-<div id="bouquet">💐</div>
+    <h1 id="gameTitle">
+        🦖 Dino Love Adventure
+    </h1>
+
+    <p id="gameSubtitle">
+        Help your dinosaur reach the end!
+    </p>
+
+    <div id="gameInfo">
+
+        <span id="levelDisplay">
+            Level 1
+        </span>
+
+        <span id="scoreDisplay">
+            Score: 0
+        </span>
+
+        <span id="speedDisplay">
+            Speed: 1x
+        </span>
+
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <p id="gameMessage">
+        Tap Start, then tap to jump!
+    </p>
+
+    <button id="startButton">
+        Start Game ❤️
+    </button>
+
+</div>
 
 <script>
 
-const bouquet = document.getElementById("bouquet");
-const music = document.getElementById("music");
+/* =====================================
+   DINOSAUR GAME
+   ===================================== */
 
-let started = false;
 
-bouquet.addEventListener("click",()=>{
+/* =====================================
+   GAME SETTINGS
+   CHANGE THESE TO CUSTOMIZE THE GAME
+   ===================================== */
 
-    if(!started){
+const SETTINGS = {
 
-        started = true;
+    // How many levels the game has
+    totalLevels: 5,
 
-        // Song starts at 1:39
-        music.currentTime = 99;
+    // How many obstacles to pass per level
+    obstaclesPerLevel: 5,
 
-        music.play();
+    // Starting speed
+    startingSpeed: 4,
 
-    }
+    // How much faster each level gets
+    speedIncrease: 1.5,
 
-    for(let i=0;i<35;i++){
+    // Dinosaur jump strength
+    jumpStrength: 12,
 
-        setTimeout(createHeart,i*60);
+    // Gravity
+    gravity: 0.55,
 
-    }
+    // How often obstacles appear
+    obstacleSpacing: 250
 
-    bouquet.animate([
-        {transform:"scale(1)"},
-        {transform:"scale(1.15)"},
-        {transform:"scale(1)"}
-    ],{
-        duration:400
-    });
+};
 
-});
 
-function createHeart(){
+/* =====================================
+   GET HTML ELEMENTS
+   ===================================== */
 
-    const heart = document.createElement("div");
+const canvas = document.getElementById("gameCanvas");
 
-    heart.className = "heart";
+const ctx = canvas.getContext("2d");
 
-    heart.innerHTML = ["💗","💕","💖","💘"][Math.floor(Math.random()*4)];
+const levelDisplay = document.getElementById("levelDisplay");
 
-    heart.style.left = (window.innerWidth-120+Math.random()*80)+"px";
+const scoreDisplay = document.getElementById("scoreDisplay");
 
-    heart.style.bottom = "80px";
+const speedDisplay = document.getElementById("speedDisplay");
 
-    heart.style.fontSize = (22+Math.random()*24)+"px";
+const gameMessage = document.getElementById("gameMessage");
 
-    heart.style.setProperty("--drift",(Math.random()*220-110)+"px");
+const startButton = document.getElementById("startButton");
 
-    document.body.appendChild(heart);
 
-    setTimeout(()=>{
-        heart.remove();
-    },4000);
+/* =====================================
+   CANVAS SIZE
+   ===================================== */
+
+let canvasWidth = 0;
+let canvasHeight = 0;
+
+let groundY = 0;
+
+function resizeCanvas() {
+
+    const rect = canvas.getBoundingClientRect();
+
+    const pixelRatio = window.devicePixelRatio || 1;
+
+    canvasWidth = rect.width;
+    canvasHeight = rect.height;
+
+    canvas.width = canvasWidth * pixelRatio;
+    canvas.height = canvasHeight * pixelRatio;
+
+    ctx.setTransform(
+        pixelRatio,
+        0,
+        0,
+        pixelRatio,
+        0,
+        0
+    );
+
+    groundY = canvasHeight - 35;
+
+    dinosaur.y = groundY - dinosaur.height;
 
 }
 
-// Prevent scrolling/bounce on iPhone
-document.addEventListener("touchmove", function(e){
-    e.preventDefault();
-}, { passive:false });
+window.addEventListener("resize", resizeCanvas);
 
-document.addEventListener("gesturestart", function(e){
-    e.preventDefault();
+
+/* =====================================
+   DINOSAUR
+   ===================================== */
+
+const dinosaur = {
+
+    x: 55,
+
+    y: 0,
+
+    width: 48,
+
+    height: 48,
+
+    velocityY: 0,
+
+    jumping: false
+
+};
+
+
+/* =====================================
+   GAME VARIABLES
+   ===================================== */
+
+let gameRunning = false;
+
+let gameOver = false;
+
+let gameWon = false;
+
+let score = 0;
+
+let level = 1;
+
+let obstaclesPassed = 0;
+
+let obstacles = [];
+
+let obstacleTimer = 0;
+
+let animationFrame;
+
+
+/* =====================================
+   GET CURRENT GAME SPEED
+   ===================================== */
+
+function getGameSpeed() {
+
+    return SETTINGS.startingSpeed +
+        (level - 1) * SETTINGS.speedIncrease;
+
+}
+
+
+/* =====================================
+   UPDATE SCORE DISPLAY
+   ===================================== */
+
+function updateDisplay() {
+
+    levelDisplay.textContent =
+        "Level " + level;
+
+    scoreDisplay.textContent =
+        "Score: " + score;
+
+    speedDisplay.textContent =
+        "Speed: " + level + "x";
+
+}
+
+
+/* =====================================
+   START GAME
+   ===================================== */
+
+function startGame() {
+
+    cancelAnimationFrame(animationFrame);
+
+    gameRunning = true;
+
+    gameOver = false;
+
+    gameWon = false;
+
+    score = 0;
+
+    level = 1;
+
+    obstaclesPassed = 0;
+
+    obstacles = [];
+
+    obstacleTimer = 0;
+
+    dinosaur.velocityY = 0;
+
+    dinosaur.jumping = false;
+
+    dinosaur.y = groundY - dinosaur.height;
+
+    startButton.textContent = "Restart Game";
+
+    gameMessage.textContent =
+        "Tap anywhere to jump! ❤️";
+
+    updateDisplay();
+
+    gameLoop();
+
+}
+
+
+/* =====================================
+   JUMP
+   ===================================== */
+
+function jump() {
+
+    if (!gameRunning) return;
+
+    if (!dinosaur.jumping) {
+
+        dinosaur.velocityY =
+            -SETTINGS.jumpStrength;
+
+        dinosaur.jumping = true;
+
+    }
+
+}
+
+
+/* =====================================
+   GAME OVER
+   ===================================== */
+
+function endGame() {
+
+    gameRunning = false;
+
+    gameOver = true;
+
+    gameMessage.textContent =
+        "Oh no! Try again, dinosaur! 💗";
+
+    startButton.textContent =
+        "Play Again ❤️";
+
+}
+
+
+/* =====================================
+   WIN GAME
+   ===================================== */
+
+function winGame() {
+
+    gameRunning = false;
+
+    gameWon = true;
+
+    gameMessage.textContent =
+        "You did it! You reached the end! 💖🦖";
+
+    startButton.textContent =
+        "Play Again ❤️";
+
+}
+
+
+/* =====================================
+   CREATE OBSTACLE
+   ===================================== */
+
+function createObstacle() {
+
+    const height =
+        30 + Math.random() * 20;
+
+    const width =
+        22 + Math.random() * 12;
+
+    obstacles.push({
+
+        x: canvasWidth + 20,
+
+        y: groundY - height,
+
+        width: width,
+
+        height: height
+
+    });
+
+}
+
+
+/* =====================================
+   DRAW BACKGROUND
+   ===================================== */
+
+function drawBackground() {
+
+    // Sky
+    ctx.fillStyle = "#dff5ff";
+
+    ctx.fillRect(
+        0,
+        0,
+        canvasWidth,
+        canvasHeight
+    );
+
+
+    // Clouds
+    ctx.fillStyle = "white";
+
+    drawCloud(80, 45);
+
+    drawCloud(canvasWidth - 100, 70);
+
+
+    // Ground
+    ctx.fillStyle = "#9ed18e";
+
+    ctx.fillRect(
+        0,
+        groundY,
+        canvasWidth,
+        canvasHeight - groundY
+    );
+
+
+    // Ground line
+    ctx.strokeStyle = "#6da75d";
+
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+
+    ctx.moveTo(0, groundY);
+
+    ctx.lineTo(canvasWidth, groundY);
+
+    ctx.stroke();
+
+
+    // Small ground marks
+    ctx.fillStyle = "#6da75d";
+
+    for (let i = 0; i < canvasWidth; i += 45) {
+
+        ctx.fillRect(
+            i,
+            groundY + 15,
+            15,
+            3
+        );
+
+    }
+
+}
+
+
+/* =====================================
+   DRAW CLOUD
+   ===================================== */
+
+function drawCloud(x, y) {
+
+    ctx.beginPath();
+
+    ctx.arc(x, y, 18, 0, Math.PI * 2);
+
+    ctx.arc(x + 20, y - 10, 22, 0, Math.PI * 2);
+
+    ctx.arc(x + 42, y, 18, 0, Math.PI * 2);
+
+    ctx.fill();
+
+}
+
+
+/* =====================================
+   DRAW DINOSAUR
+   ===================================== */
+
+function drawDinosaur() {
+
+    ctx.font = "48px Arial";
+
+    ctx.textAlign = "center";
+
+    ctx.textBaseline = "middle";
+
+    ctx.fillText(
+        "🦖",
+        dinosaur.x + dinosaur.width / 2,
+        dinosaur.y + dinosaur.height / 2
+    );
+
+}
+
+
+/* =====================================
+   DRAW CACTUS
+   ===================================== */
+
+function drawCactus(obstacle) {
+
+    ctx.fillStyle = "#398c45";
+
+    // Main cactus
+    ctx.fillRect(
+        obstacle.x,
+        obstacle.y,
+        obstacle.width,
+        obstacle.height
+    );
+
+    // Left arm
+    ctx.fillRect(
+        obstacle.x - 8,
+        obstacle.y + obstacle.height * 0.4,
+        8,
+        7
+    );
+
+    ctx.fillRect(
+        obstacle.x - 8,
+        obstacle.y + obstacle.height * 0.25,
+        7,
+        obstacle.height * 0.15
+    );
+
+    // Right arm
+    ctx.fillRect(
+        obstacle.x + obstacle.width,
+        obstacle.y + obstacle.height * 0.55,
+        8,
+        7
+    );
+
+    ctx.fillRect(
+        obstacle.x + obstacle.width + 1,
+        obstacle.y + obstacle.height * 0.35,
+        7,
+        obstacle.height * 0.2
+    );
+
+}
+
+
+/* =====================================
+   COLLISION DETECTION
+   ===================================== */
+
+function checkCollision(dino, obstacle) {
+
+    // Smaller hitbox makes the game feel fair
+    const padding = 8;
+
+    return (
+
+        dino.x + padding <
+        obstacle.x + obstacle.width &&
+
+        dino.x + dino.width - padding >
+        obstacle.x &&
+
+        dino.y + padding <
+        obstacle.y + obstacle.height &&
+
+        dino.y + dino.height - padding >
+        obstacle.y
+
+    );
+
+}
+
+
+/* =====================================
+   UPDATE GAME
+   ===================================== */
+
+function updateGame() {
+
+    if (!gameRunning) return;
+
+
+    /* Dinosaur gravity */
+
+    dinosaur.velocityY += SETTINGS.gravity;
+
+    dinosaur.y += dinosaur.velocityY;
+
+
+    /* Stop dinosaur at ground */
+
+    if (dinosaur.y + dinosaur.height >= groundY) {
+
+        dinosaur.y = groundY - dinosaur.height;
+
+        dinosaur.velocityY = 0;
+
+        dinosaur.jumping = false;
+
+    }
+
+
+    /* Create obstacles */
+
+    obstacleTimer++;
+
+    if (obstacleTimer >= SETTINGS.obstacleSpacing / getGameSpeed()) {
+
+        createObstacle();
+
+        obstacleTimer = 0;
+
+    }
+
+
+    /* Move obstacles */
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+
+        const obstacle = obstacles[i];
+
+        obstacle.x -= getGameSpeed();
+
+
+        /* Check collision */
+
+        if (checkCollision(dinosaur, obstacle)) {
+
+            endGame();
+
+            return;
+
+        }
+
+
+        /* Remove obstacles */
+
+        if (obstacle.x + obstacle.width < 0) {
+
+            obstacles.splice(i, 1);
+
+            score++;
+
+            obstaclesPassed++;
+
+            updateDisplay();
+
+
+            /* LEVEL PROGRESSION */
+
+            if (
+                obstaclesPassed %
+                SETTINGS.obstaclesPerLevel === 0
+            ) {
+
+                if (level < SETTINGS.totalLevels) {
+
+                    level++;
+
+                    gameMessage.textContent =
+                        "Level " + level +
+                        "! You're getting faster! 💗";
+
+                    updateDisplay();
+
+                } else {
+
+                    winGame();
+
+                    return;
+
+                }
+
+            }
+
+        }
+
+    }
+
+}
+
+
+/* =====================================
+   DRAW GAME
+   ===================================== */
+
+function drawGame() {
+
+    drawBackground();
+
+    drawDinosaur();
+
+    obstacles.forEach(drawCactus);
+
+
+    /* Start screen */
+
+    if (!gameRunning && !gameOver && !gameWon) {
+
+        ctx.fillStyle = "#4b6842";
+
+        ctx.font = "bold 20px Arial";
+
+        ctx.textAlign = "center";
+
+        ctx.fillText(
+            "Tap Start to Play!",
+            canvasWidth / 2,
+            canvasHeight / 2
+        );
+
+    }
+
+
+    /* Game over screen */
+
+    if (gameOver) {
+
+        ctx.fillStyle = "rgba(255,255,255,0.75)";
+
+        ctx.fillRect(
+            0,
+            0,
+            canvasWidth,
+            canvasHeight
+        );
+
+        ctx.fillStyle = "#d65c7a";
+
+        ctx.font = "bold 30px Arial";
+
+        ctx.textAlign = "center";
+
+        ctx.fillText(
+            "GAME OVER 💔",
+            canvasWidth / 2,
+            canvasHeight / 2
+        );
+
+    }
+
+
+    /* Victory screen */
+
+    if (gameWon) {
+
+        ctx.fillStyle = "rgba(255,255,255,0.75)";
+
+        ctx.fillRect(
+            0,
+            0,
+            canvasWidth,
+            canvasHeight
+        );
+
+        ctx.fillStyle = "#4b6842";
+
+        ctx.font = "bold 27px Arial";
+
+        ctx.textAlign = "center";
+
+        ctx.fillText(
+            "YOU WIN! 💖",
+            canvasWidth / 2,
+            canvasHeight / 2
+        );
+
+    }
+
+}
+
+
+/* =====================================
+   GAME LOOP
+   ===================================== */
+
+function gameLoop() {
+
+    updateGame();
+
+    drawGame();
+
+    if (gameRunning) {
+
+        animationFrame =
+            requestAnimationFrame(gameLoop);
+
+    }
+
+}
+
+
+/* =====================================
+   CONTROLS
+   ===================================== */
+
+
+/* Start button */
+
+startButton.addEventListener("click", function() {
+
+    startGame();
+
 });
 
-document.addEventListener("gesturechange", function(e){
+
+/* Tap or click canvas to jump */
+
+canvas.addEventListener("pointerdown", function(e) {
+
     e.preventDefault();
+
+    jump();
+
 });
 
-document.addEventListener("gestureend", function(e){
-    e.preventDefault();
+
+/* Spacebar to jump */
+
+document.addEventListener("keydown", function(e) {
+
+    if (
+        e.code === "Space" &&
+        gameRunning
+    ) {
+
+        e.preventDefault();
+
+        jump();
+
+    }
+
 });
+
+
+/* =====================================
+   PREVENT MOBILE SCROLLING
+   ===================================== */
+
+document.addEventListener("touchmove", function(e) {
+
+    e.preventDefault();
+
+}, { passive: false });
+
+
+document.addEventListener("gesturestart", function(e) {
+
+    e.preventDefault();
+
+});
+
+
+/* =====================================
+   INITIALIZE
+   ===================================== */
+
+resizeCanvas();
+
+updateDisplay();
+
+drawGame();
 
 </script>
 
